@@ -1,0 +1,38 @@
+name: AEGIS
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    name: AEGIS tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify seed or run tests
+        run: |
+          set -eu
+          test -s README.md
+          test -s .github/workflows/ci.yml
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ ! -e aegis ] && [ ! -e tests ]; then
+            echo "Initial repository checks passed"
+            exit 0
+          fi
+          test -s aegis/cli.py
+          test -s tests/test_engine.py
+          python3 -B -S - <<'PY'
+          import unittest
+          tests = unittest.defaultTestLoader.discover("tests")
+          if not tests.countTestCases():
+              raise SystemExit("No tests discovered")
+          if not unittest.TextTestRunner().run(tests).wasSuccessful():
+              raise SystemExit(1)
+          PY
+          python3 -I -B -S build.py "$RUNNER_TEMP/aegis.pyz"
+          python3 -I -B -S "$RUNNER_TEMP/aegis.pyz" --help
