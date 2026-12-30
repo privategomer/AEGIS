@@ -18,15 +18,27 @@ Set a private, absolute `TMPDIR` and a build directory outside the checkout as s
 
 ## G04
 
-**Personal guidance.** Preserve recognized compatible owner edits beneath the standard section. Check the original wording, order and a second merge. Global guidance merging remains open.
+**Personal guidance.** Preserve recognized compatible owner edits beneath the standard section. Check the original wording, order and a second merge. For US-04 and US-08, [guidance](../src/guidance.rs) takes an explicit private Codex directory. Its preview shows the original, proposed text, review groups and backup name. The owner chooses whether to proceed. Only recognized, independent preferences such as “Use plain language” pass automatically. Unsupported Markdown and ambiguous context go to review.
+
+```mermaid
+flowchart TD
+    A[Owner inspects proposed guidance] --> B{Approve these exact inputs?}
+    B -->|Decline| C[Keep the original unchanged]
+    B -->|Approve| D[Recheck directory and shared guide]
+    D --> E[Save the original before replacing guidance]
+    E --> F[Read back the result]
+    F --> G{Next review}
+    G -->|Same guidance| H[Skip the write]
+    G -->|Restore| I[Check the archive and active bytes before undo]
+```
 
 ## G05
 
-**Conflicts.** Quarantine conflicting and unfamiliar instructions for grouped owner review. Verify the original is recoverable and no disputed instruction takes effect automatically. Global conflict handling remains open.
+**Conflicts.** Quarantine conflicting and unfamiliar instructions for grouped owner review. Verify the original is recoverable and no disputed instruction takes effect automatically. For US-89, the original remains in a private archive. The caller must display both versions, exclude competing writers and arrange separate owner authorization. A real override file, a changed guide or newer edits block the affected transition. Restoration uses the matching archive name and reactivates its original contents, including quarantined text. File tests cover a prior absence, an empty original, partial completion and stale restoration.
 
 ## G06
 
-**Shared engineering principles.** Point two projects to the same owner-maintained guide. Change that guide and check both fresh sessions see the change without updating either checkout. Native integration remains open.
+**Shared engineering principles.** Point two projects to the same owner-maintained guide. Change that guide and check both fresh sessions see the change without updating either checkout. The library references one owner-maintained `ENGINEERING_PRINCIPLES.md` beside the global instructions. It verifies the guide again before application. Check actual discovery and read permissions separately in the client.
 
 ## G07
 
