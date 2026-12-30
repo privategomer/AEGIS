@@ -48,6 +48,21 @@ Set a private, absolute `TMPDIR` and a build directory outside the checkout as s
 
 **Denied operations.** Check a permitted edit alongside a prohibited system change, dependency edit and outbound request. Require the specific denial and inspect independent effects using harmless controls. Test the native command and patch paths. This needs a protected client.
 
+For US-51, an owner reviews a hook once and a developer resumes the same policy in a second task. The [hook verifier](../src/hook_review.rs) checks one synchronous command hook against a fresh native `hooks/list` reply for the requested directories. A trusted command path can still point to different executable contents. Check both the definition and the executable against the owner's reviewed bytes.
+
+```mermaid
+flowchart TD
+    A[Owner reviews definition and guard] --> B[Codex records native trust]
+    B --> C[Caller requests a fresh hook list for each task]
+    C --> D{One enabled and trusted hook matches?}
+    D -->|No| E[Stop and show the mismatch]
+    D -->|Yes| F{Definition and executable still match?}
+    F -->|No| E
+    F -->|Yes| G[Verify allowed and denied tool calls]
+```
+
+The caller supplies protected review data, stable files and the permitted task paths. The library compares the observations and checks execute permission for the current process. It cannot approve a hook or prevent a later change. Test a changed matcher, a disabled hook and a replaced executable separately. In an isolated client, allow an ordinary edit and deny a test manifest edit with both the shell and the patch tool. Check the resulting files after each session. A trusted status alone cannot establish enforcement.
+
 ## G12
 
 **Standalone development.** Run an independent fix in its own checkout and propose the tested head directly for protected review. Git integration checks the branch and local push. The ordinary client and hosted review remain open.
