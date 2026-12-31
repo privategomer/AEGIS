@@ -22,14 +22,16 @@ Set a private, absolute `TMPDIR` and a build directory outside the checkout as s
 
 ```mermaid
 flowchart TD
-    A[Owner inspects proposed guidance] --> B{Approve these exact inputs?}
-    B -->|Decline| C[Keep the original unchanged]
+    S([Start]) --> A[Owner inspects proposed guidance]
+    A --> B{Approve these inputs?}
     B -->|Approve| D[Recheck directory and shared guide]
+    B -->|Decline| C([Keep original guidance])
     D --> E[Save the original before replacing guidance]
     E --> F[Read back the result]
-    F --> G{Next review}
-    G -->|Same guidance| H[Skip the write]
+    F --> G{Next review?}
+    G -->|Same guidance| H([Skip the write])
     G -->|Restore| I[Check the archive and active bytes before undo]
+    I --> J([Undo check complete])
 ```
 
 ## G05
