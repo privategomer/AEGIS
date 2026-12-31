@@ -1,5 +1,6 @@
 //! Build the offline edition from the checked-in Markdown and Mermaid sources.
 mod handbook_diagram;
+mod sequence;
 use std::collections::BTreeSet;
 use std::env;
 use std::fs::{self, OpenOptions};
@@ -131,12 +132,15 @@ fn chapter(id: &str, doc: &str, anchors: &BTreeSet<String>) -> Result<(String, S
     let mut nav =
         format!("<details><summary>{title}</summary><ul><li><a href=\"#{id}\">Overview</a></li>");
     let mut body = format!("<section id=\"{id}\"><h2>{title}</h2>");
+    let mut view = id.to_owned();
+    let mut illustrated = BTreeSet::new();
     while let Some(line) = lines.next() {
         if line.trim().is_empty() {
             continue;
         }
         if let Some(title) = line.strip_prefix("## ") {
             let anchor = format!("{id}-{}", slug(title));
+            view.clone_from(&anchor);
             let caption = lines
                 .clone()
                 .find(|s| !s.is_empty())
@@ -157,7 +161,12 @@ fn chapter(id: &str, doc: &str, anchors: &BTreeSet<String>) -> Result<(String, S
             if lines.next().is_none() {
                 return Err("unclosed Mermaid diagram".into());
             }
-            body.push_str(&handbook_diagram::render(&source)?);
+            if !illustrated.insert(view.clone()) {
+                return Err(format!("give each diagram a separate heading in {view}"));
+            }
+            body.push_str(
+                &handbook_diagram::render(&source, &view).map_err(|e| format!("{view}: {e}"))?,
+            );
         } else if line.starts_with('|') {
             let mut rows = vec![line];
             while let Some(row) = lines.next_if(|s| s.starts_with('|')) {
@@ -194,7 +203,9 @@ fn edition(docs: &[String; 3]) -> Result<String> {
         }
     }
     let mut nav = String::new();
-    let mut body = String::new();
+    let mut body = String::from(
+        r#"<p class="reading-tip">For a closer look, select <strong>Enlarge</strong>. Swipe across the diagram or focus it and use the arrow keys.</p>"#,
+    );
     for (id, doc) in CHAPTERS.iter().zip(docs) {
         let (links, content) = chapter(id, doc, &anchors).map_err(|e| format!("{id}.md: {e}"))?;
         nav.push_str(&links);
@@ -323,7 +334,74 @@ mod tests {
         for doc in &docs[..2] {
             assert!(doc.contains("```mermaid"));
         }
-        assert!(html.contains("<figure>") && html.contains("<table>"));
+        let diagrams = docs
+            .iter()
+            .map(|s| s.matches("```mermaid").count())
+            .sum::<usize>();
+        assert!(diagrams >= 16);
+        assert_eq!(
+            html.matches("<svg ").count(),
+            diagrams,
+            "render every diagram as a graphic"
+        );
+        let sources = docs
+            .iter()
+            .flat_map(|doc| doc.split("```mermaid\n").skip(1))
+            .map(|s| s.split_once("\n```").unwrap().0);
+        let figures = html
+            .split("<figure>")
+            .skip(1)
+            .map(|s| s.split_once("</figure>").unwrap().0);
+        assert_eq!(figures.clone().count(), diagrams);
+        for (source, figure) in sources.zip(figures) {
+            let (svg, rest) = figure.split_once("</svg>").unwrap();
+            assert!(svg.contains(r#"role="img" aria-labelledby=""#));
+            assert!(!svg.contains("<li>"));
+            assert!(rest.contains("<summary>Text description</summary>"));
+            assert!(rest.contains(&escape(source)));
+            if source.starts_with("sequenceDiagram") {
+                let columns = source.matches("participant ").count();
+                assert_eq!(svg.matches(r#"class="lifeline""#).count(), columns);
+                assert_eq!(svg.matches(r#"class="participant""#).count(), columns);
+                assert_eq!(
+                    svg.matches(r#"class="message"#).count(),
+                    source.matches("->>").count()
+                );
+                assert_eq!(
+                    svg.matches(r#"class="message reply""#).count(),
+                    source.matches("-->>").count()
+                );
+                assert_eq!(
+                    svg.matches(r#"class="alternative""#).count(),
+                    source.matches("alt ").count()
+                );
+                assert_eq!(
+                    svg.matches(r#"class="note""#).count(),
+                    source.matches("Note over ").count()
+                );
+            } else {
+                let arrows = source.matches("-->").count();
+                assert_eq!(svg.matches(r#"class="connector""#).count(), arrows);
+                assert_eq!(svg.matches("marker-end=").count(), arrows);
+                assert_eq!(
+                    svg.matches(r#"class="edge-label""#).count(),
+                    source.matches("-->|").count()
+                );
+                assert_eq!(
+                    svg.matches(r#"class="boundary""#).count(),
+                    source.matches("subgraph ").count()
+                );
+                assert_eq!(
+                    svg.matches("<polygon ").count(),
+                    source.matches('{').count()
+                );
+                assert_eq!(
+                    svg.matches(r#"rx="22""#).count(),
+                    source.matches("([").count()
+                );
+            }
+        }
+        assert!(html.contains("<table>"));
         assert!(!html.contains("<script"));
     }
 
@@ -370,15 +448,91 @@ mod tests {
     }
 
     #[test]
-    fn flow_preserves_decisions_edges_and_labels() {
-        let html = handbook_diagram::render(&[
-            "flowchart TD",
-            "A[Setup] --> B{Ready?}",
-            "B -->|No & retry| A",
-        ])
+    fn decisions_connect_actions_to_distinct_labeled_outcomes() {
+        let html = handbook_diagram::render(
+            &[
+                "flowchart TD",
+                "S([Start]) --> A[Setup]",
+                "A --> B{Ready?}",
+                "B -->|Yes| C([Done])",
+                "B -->|No & retry| A",
+            ],
+            "example",
+        )
         .unwrap();
-        assert!(html.contains("<li><span class=\"node decision\">Ready?</span><span class=\"arrow\">No &amp; retry →</span><span class=\"node\">Setup</span></li>"));
+        let svg = html.split_once("</svg>").unwrap().0;
+        assert_eq!(svg.matches("class=\"vertex terminal\"").count(), 2);
+        assert!(svg.contains("class=\"vertex action\" data-node=\"A\"><rect"));
+        assert!(svg.contains("class=\"vertex decision\" data-node=\"B\"><polygon"));
+        assert_eq!(svg.matches("data-from=\"B\"").count(), 2);
+        assert_eq!(svg.matches("marker-end=\"url(#example-tip)\"").count(), 4);
+        assert!(svg.contains("No &amp;"));
         assert!(html.contains("<summary>Mermaid source</summary>"));
+    }
+
+    #[test]
+    fn bypass_avoids_an_intervening_branch_terminal() {
+        let html = handbook_diagram::render(
+            &[
+                "flowchart TD",
+                "S([Start]) --> A{Skip?}",
+                "A -->|No| B{Ready?}",
+                "A -->|Yes| Z([Done])",
+                "B -->|Yes| Z",
+                "B -->|No| X([Stop])",
+            ],
+            "skip",
+        )
+        .unwrap();
+        assert!(html.contains(r#"data-from="A" data-to="Z" d="M84 140 L22 140 L22 420 L111 420""#));
+    }
+
+    #[test]
+    fn process_must_have_an_entry_and_an_exit_for_each_branch() {
+        for source in [
+            "A[Act] --> Z([Done])",
+            "S([Start]) --> Q{Ready?}\nQ -->|Yes| Z([Done])",
+            "S([Start]) --> Q{Ready?}\nQ -->|Yes| Z([Done])\nQ -->|Yes| X([Stop])",
+            "S([Start]) --> Q{Ready?}\nQ -->|Yes| Z([Done])\nQ --> X([Stop])",
+            "S([Start]) --> Q{Ready?}\nQ -->|Yes| Z([Done])\nQ -->|No| X[Wait]\nX --> Y[Try]\nY --> X",
+            "S([Start]) --> A[Act]\nA --> A",
+        ] {
+            let lines = std::iter::once("flowchart TD").chain(source.lines()).collect::<Vec<_>>();
+            assert!(handbook_diagram::render(&lines, "invalid").is_err(), "{source}");
+        }
+    }
+
+    #[test]
+    fn maps_preserve_identity_direction_and_boundary_membership() {
+        let doc = include_str!("../../../docs/architecture.md");
+        let context = doc
+            .split_once("## Context\n")
+            .unwrap()
+            .1
+            .split_once("```mermaid\n")
+            .unwrap()
+            .1
+            .split_once("```")
+            .unwrap()
+            .0;
+        let html =
+            handbook_diagram::render(&context.lines().collect::<Vec<_>>(), "architecture-context")
+                .unwrap();
+        let svg = html.split_once("</svg>").unwrap().0;
+        assert_eq!(svg.matches("data-node=").count(), 5);
+        assert_eq!(svg.matches(r#"data-node="C""#).count(), 1);
+        assert!(svg.contains(r#"data-from="Owner" data-to="A" d="M190 128 L326 128""#));
+        assert!(svg.contains(r#"data-from="C" data-to="G""#));
+        for invalid in [
+            "Q[Bad] --> G[GitHub]\nsubgraph Q\nend",
+            "subgraph L[Host]\nL[Local] --> H[Hosted]\nend",
+            "subgraph L[Host]\nL[Local] --> H[Hosted]",
+        ] {
+            let lines = std::iter::once("flowchart TB")
+                .chain(invalid.lines())
+                .collect::<Vec<_>>();
+            assert!(handbook_diagram::render(&lines, "architecture-deployment").is_err());
+        }
     }
 
     #[test]
@@ -393,8 +547,13 @@ mod tests {
             "B-->>A: Completed",
             "end",
         ];
-        let html = handbook_diagram::render(&diagram).unwrap();
-        assert!(html.contains("<li><strong>Current</strong><ol><li><span class=\"node\">Setup</span><span class=\"arrow\">⇢</span><span class=\"node\">Owner</span> Completed</li></ol></li>"));
+        let html = handbook_diagram::render(&diagram, "example").unwrap();
+        let svg = html.split_once("</svg>").unwrap().0;
+        assert_eq!(svg.matches("class=\"lifeline\"").count(), 2);
+        assert!(svg.contains("class=\"alternative\""));
+        assert!(svg.contains("class=\"message reply\""));
+        assert!(svg.contains("[Current]"));
+        assert!(html.contains("Setup replies to Owner: Completed"));
     }
 
     #[test]

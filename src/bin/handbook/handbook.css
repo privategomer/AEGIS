@@ -107,55 +107,101 @@ p {
   max-width: 78ch;
 }
 
-figure {
-  margin: 1rem 0;
-  background: #eef3ec;
-  border: 1px solid var(--line);
-  border-radius: .6rem;
-  padding: clamp(.65rem,2vw,1.4rem);
-}
-
-figure ul,figure ol {
-  padding-left: 1.75rem;
-  margin: .3rem 0 1rem;
-}
-
-figure li {
-  padding: .28rem .2rem;
-}
-
-figure li::marker {
-  color: var(--leaf);
-  font-weight: bold;
-}
-
-.node {
-  display: inline-block;
-  padding: .15rem .55rem;
-  background: white;
-  border: 1px solid #90aaa0;
-  border-radius: .35rem;
-}
-
-.arrow {
-  display: inline-block;
-  color: var(--leaf);
-  margin: 0 .45rem;
-}
-
-.decision {
-  border-color: #98631a;
-  background: #fffae9;
-}
-
-.note {
+.reading-tip {
   color: var(--muted);
-  font-style: italic;
+  font-size: .94rem;
+  margin: 0 0 1.5rem;
+}
+
+figure {
+  margin: 1rem 0 1.5rem;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  position: relative;
+  overflow: hidden;
+}
+
+figcaption {
+  background: #eef4ee;
+  border-bottom: 1px solid #dce6dd;
+  padding: .9rem 7.5rem .9rem 1rem;
+  font-size: .9rem;
+  color: var(--leaf);
+  font-weight: 700;
+  line-height: 1.5rem;
+}
+
+.resize {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.resize + label {
+  position: absolute;
+  right: .7rem;
+  top: .52rem;
+  padding: .35rem .65rem;
+  font-size: .82rem;
+  line-height: 1.4rem;
+  border: 1px solid #97b8ac;
+  color: var(--leaf);
+  background: white;
+  border-radius: .45rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.resize:focus-visible + label, .canvas:focus-visible {
+  outline: 3px solid #a45510;
+  outline-offset: -3px;
+}
+
+.resize + label:hover {
+  background: #dfefe7;
+}
+
+.resize + label span:last-child,
+.resize:checked + label span:first-child {
+  display: none;
+}
+
+.resize:checked + label span:last-child {
+  display: inline;
+}
+
+.canvas {
+  overflow: auto;
+  padding: clamp(.35rem, 1.2vw, 1rem);
+  background: white;
+}
+
+.canvas svg {
+  display: block;
+  width: min(100%, var(--natural));
+  height: auto;
+  margin-inline: auto;
+}
+
+.resize:checked ~ .canvas svg {
+  width: max(110%, var(--natural) * 1.15);
 }
 
 figure details {
-  border-top: 1px solid var(--line);
-  padding-top: .55rem;
+  padding: .68rem 1rem;
+  border-top: 1px solid #dce6dd;
+  font-size: .9rem;
+  color: var(--muted);
+}
+
+figure summary {
+  color: var(--leaf);
+}
+
+figure li {
+  margin: .35rem 0;
 }
 
 pre {
@@ -235,7 +281,7 @@ tbody tr:nth-child(even) {
 }
 
 @media print {
-  nav,.skip,figure details {
+  nav,.skip,.reading-tip,figure details,.resize,.resize + label {
     display: none;
   }
   .layout {
@@ -249,6 +295,18 @@ tbody tr:nth-child(even) {
   }
   h2,h3 {
     break-after: avoid;
+  }
+  figure {
+    break-inside: avoid;
+    overflow: visible;
+  }
+  .canvas {
+    overflow: visible;
+    padding: .3rem;
+  }
+  .canvas svg, .resize:checked ~ .canvas svg {
+    width: 100%;
+    max-height: 8in;
   }
   .table-wrap {
     overflow: visible;
