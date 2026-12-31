@@ -9,8 +9,8 @@ flowchart LR
     Owner["Project owner"] -->|Approves setup| A["AEGIS"]
     Developer["Developer"] -->|Starts task| C["Codex"]
     A -->|Configures workspace and permissions| C
-    A -->|Configures repository protections| G["GitHub"]
-    C -->|Uses machine identity for development| G
+    A -->|Sets repository rules| G["GitHub"]
+    C -->|Uses machine identity| G
     Owner -->|Reviews and merges protected changes| G
 ```
 
@@ -20,16 +20,16 @@ The owner decides what may change. The developer selects a task. AEGIS prepares 
 
 ```mermaid
 flowchart TB
-    Setup["Owner setup process"] -->|Reads policy and writes reviewed settings| Settings["Local guidance and configuration"]
-    Setup -->|Creates project layout| Workspace["Private project workspace"]
-    Setup -->|Provisions target| Hosted["GitHub repository and Actions"]
-    Session["Native Codex process"] -->|Loads effective settings| Settings
-    Session -->|Reads shared plan and writes assigned files| Workspace
-    Session -->|Runs Git in selected checkout| Git["Git client"]
+    Setup["Owner setup"] -->|Writes| Settings["Local guidance and configuration"]
+    Setup -->|Creates layout| Workspace["Private project workspace"]
+    Setup -->|Provisions the repository| Hosted["GitHub repository and Actions"]
+    Session["Codex session"] -->|Loads| Settings
+    Session -->|Reads plans and edits tasks| Workspace
+    Session -->|Runs Git in the task checkout| Git["Git client"]
     Git -->|Publishes task branch| Hosted
 ```
 
-In the target design, setup runs when the owner wants to inspect or change configuration. The development session starts separately. The workspace holds a primary checkout, linked worktrees, shared planning, evidence and scratch. Project records live outside the source trees. The foundation library runs inside its caller and supplies part of the setup logic.
+In the target design, setup reads policy and writes settings reviewed by the owner. The native development session starts separately, loads the effective settings, reads the shared plan and edits assigned files. The workspace holds a primary checkout, linked worktrees, shared planning, evidence and scratch. Project records live outside the source trees. The foundation library runs inside its caller and supplies part of the setup logic.
 
 ## Components
 
@@ -48,9 +48,11 @@ flowchart TB
     Local --> File["Project configuration"]
 ```
 
-The test-only engine validates the request against a [synthetic policy](../src/seed.rs), inspects the repository and its access, then combines Actions settings, workflow evidence and rules into a preview. The workflow module identifies the expected CI check and source app. The rules module inspects saved rules and branch-effective protections. The local test module exercises preview and apply in a synthetic home. The harness and its read-only settings are excluded from production builds. [Engine](../src/engine.rs) · [Configuration](../src/config.rs) · [Actions](../src/actions.rs) · [Workflow](../src/workflow.rs) · [Rules](../src/rules.rs) · [Local settings](../src/local.rs)
+Each arrow points from a caller to the module, interface or resource it uses. The test-only engine validates the request against a [synthetic policy](../src/seed.rs), inspects the repository and its access, then combines Actions settings, workflow evidence and rules into a preview. The workflow module identifies the expected CI check and source app. The rules module inspects saved rules and branch-effective protections. The local test module exercises preview and apply in a synthetic home. The harness and its read-only settings are excluded from production builds. [Engine](../src/engine.rs) · [Configuration](../src/config.rs) · [Actions](../src/actions.rs) · [Workflow](../src/workflow.rs) · [Rules](../src/rules.rs) · [Local settings](../src/local.rs)
 
 ## Code
+
+Follow the calls from top to bottom. Solid arrows show requests or callbacks. Dashed arrows show replies.
 
 ```mermaid
 sequenceDiagram
@@ -75,13 +77,13 @@ This example follows one rule change. A changed head observed during the recheck
 ```mermaid
 flowchart TB
     subgraph Host["Linux host"]
-        Install["Reviewed Rust installation and policy"]
-        Owner["Ordinary owner session"] -->|Runs setup| Install
-        Agent["Development session"] -->|Scoped writes| Task["Assigned worktree and scratch"]
+        Install["Rust installation and policy"]
+        Owner["Owner session"] -->|Runs setup| Install
+        Agent["Development session"] -->|Scoped writes| Task["Task checkout and scratch"]
         Agent -->|Scoped access| Records["Private project records"]
     end
-    Owner -->|Owner identity for approved setup| G["GitHub"]
-    Agent -->|Machine identity for ordinary development| G
+    Owner -->|Runs approved setup| G["GitHub"]
+    Agent -->|Uses machine account| G
 ```
 
 Installation and runtime permissions have different owners. Any administrative installation step requires separate authorization. The ordinary owner session handles hosted setup. The development session needs only its assigned files, shared project inputs and the machine's permitted repository operations. Installation layout and native credential isolation require separate validation.
@@ -187,12 +189,15 @@ A fresh preview resolves an ambiguous write before a retry. If the owner chooses
 
 ```mermaid
 flowchart LR
-    Owner["Owner"] -->|Authorizes exact setup change| Setup["Setup"]
-    Setup -->|Reviews observed state| Host["GitHub rules and CI"]
-    Scope["Native permissions and approvals"] -->|Constrain local operations| Agent["Task session"]
-    Agent -->|Machine branch or PR request| Host
+    subgraph Hosted["Hosted enforcement"]
+        Host["GitHub rules and CI"]
+    end
+    Owner["Owner"] -->|Approves change| Setup["Setup"]
+    Setup -->|Checks rules| Host
+    Scope["Native permissions and approvals"] -->|Limit actions| Agent["Task session"]
+    Agent -->|Pushes or opens PR| Host
     Reviewer["Independent reviewer"] -->|Current approval| Host
     Owner -->|Protected merge in ordinary UI| Host
 ```
 
-Local scope depends on native enforcement. Guidance and links describe intended access. Hosted authority depends on the authenticated actor, effective rules, check identity and the exact PR head. An offline fixture can demonstrate a rejected transition or preserved file. Native enforcement needs an observed operation and its disk effects. Hosted acceptance needs actual actor outcomes, including an ordinary owner merge, on independently provisioned projects.
+Local scope depends on native enforcement. The task session uses the machine account for branches and pull requests. Guidance and links describe intended access. Hosted authority depends on the authenticated actor, effective rules, check identity and the exact PR head. An offline fixture can demonstrate a rejected transition or preserved file. Native enforcement needs an observed operation and its disk effects. Hosted acceptance needs actual actor outcomes, including an ordinary owner merge, on independently provisioned projects.

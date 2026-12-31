@@ -8,15 +8,17 @@ At M0 the developer tries the ordinary entry point from a disposable outer proje
 
 ```mermaid
 flowchart TD
-    A[Owner previews guidance and permissions] --> B{What did setup find?}
-    B -->|Recognized safe edits| C[Keep edits beside the managed section]
-    B -->|Conflict or unfamiliar instruction| D[Keep original and group conflicts for owner review]
-    C --> E[Owner reviews the effective change and undo]
+    S([Start]) --> A[Preview guidance and permissions]
+    A --> B{All edits compatible?}
+    B -->|Yes| C[Keep recognized edits below the managed section]
+    B -->|No| D[Preserve the original and group conflicts for owner review]
+    C --> E[Owner reviews the changes and how to undo them]
     D --> E
     E --> F{Inputs still match?}
     F -->|Yes| G[Apply and verify in a fresh session]
     F -->|No| A
-    G --> H[Run again and observe zero changes]
+    G --> H[Run setup again]
+    H --> Z([No changes needed])
 ```
 
 | Story | User, motivation and outcome | Acceptance | Foundation or remaining work |
@@ -33,17 +35,25 @@ At M2 the owner starts with an empty private workspace. Source goes into the che
 
 ```mermaid
 flowchart TD
-    A[Owner reviews the access preview] --> B{Owner approves the change?}
-    B -->|No| C[Keep current access]
-    B -->|Yes| D{Accounts and protections still match?}
-    D -->|No| E[Stop and show what changed]
-    D -->|Yes| F{Ordinary machine access present?}
-    F -->|Yes| G[Verify access and effective rules]
-    F -->|No| H[Reuse a matching invitation or issue one]
-    H -->|Pending| I[Machine verifies and accepts the exact invitation]
-    H -->|Direct grant| G
-    I --> G
-    G --> J[Check a repeat needs no writes]
+    S([Start]) --> A[Check accounts, protections and current access]
+    A --> P{Accounts and scope valid?}
+    P -->|Yes| B{Ordinary write already granted?}
+    P -->|No| Q([Stop for access review])
+    B -->|No| C[Owner reviews the proposed grant]
+    B -->|Yes| V[Verify access and effective rules]
+    C --> D{Owner approves?}
+    D -->|Yes| E{Inputs still match?}
+    D -->|No| X([Keep current access])
+    E -->|Yes| F[Reuse a matching invitation or request ordinary write]
+    E -->|No| Y([Stop and show changes])
+    F --> G{Invitation pending?}
+    G -->|Yes| H[Machine verifies and accepts the exact invitation]
+    G -->|No, direct grant| V
+    H --> V
+    V --> J[Repeat setup and check for writes]
+    J --> K{Rules valid and no writes needed?}
+    K -->|Yes| Z([Access verified])
+    K -->|No| R([Stop and investigate])
 ```
 
 An unexpected account, invitation or effective permission stops onboarding before the first contribution. If setup loses a response, it reads both accounts again before retrying. A completed setup checks the existing grant without asking for another approval.
@@ -61,15 +71,17 @@ At M3 a maintainer can send one standalone fix for review or divide a milestone 
 
 ```mermaid
 flowchart TD
-    A[Developer opens ordinary codex from the project directory] --> B{What is the assignment?}
-    B -->|Standalone fix| C[Edit and test in the assigned checkout]
-    B -->|Milestone| D[Lead assigns separate task checkouts]
+    S([Start]) --> A[Open codex in the outer workspace]
+    A --> B{Which assignment?}
+    B -->|Standalone| C[Edit and test in the assigned checkout]
+    B -->|Milestone| D[Lead assigns a separate checkout to each task]
     D --> C
     C --> E[Commit and update the task PR]
-    E --> F{Does the observed head match the review?}
-    F -->|Yes| G[Continue to CI and review]
-    F -->|No or unknown| H[Preserve local edits and inspect the change]
+    E --> F{Head matches review?}
+    F -->|Yes| G([Ready for CI and review])
+    F -->|No or unknown| H[Preserve edits and inspect the change]
     H --> I[Reconcile with the contributor before resuming]
+    I --> J([Ready to resume])
 ```
 
 | Story | User, motivation and outcome | Acceptance | Foundation or remaining work |
@@ -89,14 +101,17 @@ A reviewer needs to know exactly which revision passed. For a standalone fix, th
 
 ```mermaid
 flowchart TD
-    A[Machine updates PR with reviewed public files] --> B{Current head approved and required CI passing?}
-    B -->|No| C[Contributor fixes the change or seeks fresh review]
+    S([Start]) --> A[Machine updates the PR with reviewed files]
+    A --> B{CI passed and approval current?}
+    B -->|Yes| D[Owner merges through the protected branch UI]
+    B -->|No| C[Fix the change or seek fresh review]
     C --> A
-    B -->|Yes| D[Owner merges protected PR in the ordinary UI]
-    D --> E[Lead inspects worktrees from outside each checkout]
-    E --> F{Merged and safe to retire?}
-    F -->|Yes| G[Remove checkout and measure reclaimed space]
-    F -->|No| H[Retain checkout and identify unfinished work]
+    D --> E[Lead inspects each checkout from outside it]
+    E --> F{Safe to retire?}
+    F -->|Yes| G[Remove the merged checkout and measure space reclaimed]
+    F -->|No| H[Keep the checkout and identify unfinished work]
+    G --> X([Checkout retired])
+    H --> Y([Work preserved])
 ```
 
 | Story | User, motivation and outcome | Acceptance | Foundation or remaining work |
@@ -112,14 +127,16 @@ At M5 two contributors reopen the same private plan in the retained project. The
 
 ```mermaid
 flowchart TD
-    A[Two contributors open the same plan] --> B[First contributor saves]
+    S([Start]) --> A[Two contributors open the same plan]
+    A --> B[First contributor saves]
     B --> C[Second submits an edit based on the old version]
-    C --> D[Keep current plan and pending contribution]
+    C --> D[Keep the current plan and pending contribution]
     D --> E{Session interrupted?}
-    E -->|Yes| F[Reopen and recover both contributions]
     E -->|No| G[Review both changes together]
+    E -->|Yes| F[Reopen and recover both contributions]
     F --> G
-    G --> H[Save reviewed result against the current version]
+    G --> H[Save the reviewed result against the current version]
+    H --> Z([Both changes saved])
 ```
 
 | Story | User, motivation and outcome | Acceptance | Foundation or remaining work |
