@@ -52,13 +52,15 @@ For US-51, an owner reviews a hook once and a developer resumes the same policy 
 
 ```mermaid
 flowchart TD
-    A[Owner reviews definition and guard] --> B[Codex records native trust]
-    B --> C[Caller requests a fresh hook list for each task]
-    C --> D{One enabled and trusted hook matches?}
-    D -->|No| E[Stop and show the mismatch]
-    D -->|Yes| F{Definition and executable still match?}
-    F -->|No| E
+    S([Start]) --> A[Owner reviews definition and guard]
+    A --> B[Codex records native trust]
+    B --> C[Request a fresh hook list for each task]
+    C --> D{One trusted, enabled hook?}
+    D -->|Yes| F{Definition and code match?}
+    D -->|No| E([Stop and show mismatch])
     F -->|Yes| G[Verify allowed and denied tool calls]
+    F -->|No| E
+    G --> Z([Checks complete])
 ```
 
 The caller supplies protected review data, stable files and the permitted task paths. The library compares the observations and checks execute permission for the current process. It cannot approve a hook or prevent a later change. Test a changed matcher, a disabled hook and a replaced executable separately. In an isolated client, allow an ordinary edit and deny a test manifest edit with both the shell and the patch tool. Check the resulting files after each session. A trusted status alone cannot establish enforcement.
