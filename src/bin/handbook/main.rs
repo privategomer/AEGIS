@@ -207,7 +207,7 @@ fn write_edition(path: &Path, html: &str) -> Result<()> {
     if path.extension().and_then(|s| s.to_str()) != Some("html") {
         return Err("output filename must end in .html".into());
     }
-    match fs::symlink_metadata(path) {
+    let previous = match fs::symlink_metadata(path) {
         Ok(meta) if !meta.is_file() => return Err("output must be a regular file".into()),
         Ok(_) => {
             let old = fs::read_to_string(path).map_err(|e| e.to_string())?;
@@ -217,20 +217,35 @@ fn write_edition(path: &Path, html: &str) -> Result<()> {
             if !old.starts_with(START) {
                 return Err("choose a new output path or a previously generated handbook".into());
             }
+            Some(old)
         }
-        Err(e) if e.kind() == ErrorKind::NotFound => (),
+        Err(e) if e.kind() == ErrorKind::NotFound => None,
         Err(e) => return Err(e.to_string()),
-    }
+    };
+    publish_edition(path, html, previous.as_deref())
+}
+
+fn publish_edition(path: &Path, html: &str, previous: Option<&str>) -> Result<()> {
     let tmp = path.with_extension(format!("html.{}.tmp", std::process::id()));
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&tmp)
         .map_err(|e| e.to_string())?;
-    if let Err(e) = file
-        .write_all(html.as_bytes())
-        .and_then(|()| fs::rename(&tmp, path))
-    {
+    let result = file.write_all(html.as_bytes()).and_then(|()| {
+        let Some(old) = previous else {
+            // A rename would silently replace a file created after the initial check.
+            fs::hard_link(&tmp, path)?;
+            return fs::remove_file(&tmp);
+        };
+        if !fs::symlink_metadata(path)?.is_file() || fs::read(path)? != old.as_bytes() {
+            return Err(std::io::Error::other(
+                "handbook changed while generating, review the output before retrying",
+            ));
+        }
+        fs::rename(&tmp, path)
+    });
+    if let Err(e) = result {
         let _ = fs::remove_file(tmp);
         return Err(e.to_string());
     }
@@ -261,6 +276,38 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn publishing_preserves_files_created_or_changed_during_generation() {
+        let dir = env::temp_dir().join(format!("handbook-output-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("guide.html");
+        let first = format!("{START}first");
+        let second = format!("{START}second");
+        let other = format!("{START}another writer");
+        fs::write(&path, &other).unwrap();
+        // Both observations were made before the other writer published.
+        for previous in [None, Some(first.as_str())] {
+            assert!(publish_edition(&path, &second, previous).is_err());
+            assert_eq!(fs::read_to_string(&path).unwrap(), other);
+        }
+        #[cfg(unix)]
+        {
+            let target = dir.join("original.html");
+            fs::rename(&path, &target).unwrap();
+            std::os::unix::fs::symlink(&target, &path).unwrap();
+            assert!(publish_edition(&path, &second, Some(&other)).is_err());
+            assert!(path.is_symlink());
+            fs::remove_file(target).unwrap();
+        }
+        fs::remove_file(&path).unwrap();
+        write_edition(&path, &first).unwrap();
+        write_edition(&path, &first).unwrap();
+        write_edition(&path, &second).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), second);
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
 
     #[test]
     fn current_chapters_render_together_with_all_sixteen_verification_goals() {
