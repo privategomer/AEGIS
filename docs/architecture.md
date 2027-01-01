@@ -148,6 +148,26 @@ sequenceDiagram
 
 Independent worktrees isolate source edits while the private plan lets one task unblock another before a branch merge. The final two steps show the later shared-plan hardening target. A stale save must preserve both contributions for reconciliation. The storage protocol remains open.
 
+## Pull request map
+
+**Two routes to one protected review.** Each [worktree](glossary.md#worktree) has its own branch. The [machine identity](glossary.md#machine-identity) opens each [pull request](glossary.md#pull-request) and can integrate checked tasks into its own milestone. A standalone change skips that integration. Both routes need fresh checks on the head proposed for main.
+
+```mermaid
+flowchart TB
+    TaskA["Task A"] -->|Checked task PR| Milestone["Machine milestone"]
+    TaskB["Task B"] -->|Checked task PR| Milestone
+    subgraph Protected["Protected review"]
+        Candidate["PR to main"] -->|Eligible head| Main["main"]
+    end
+    Milestone -->|Integrated PR| Candidate
+    Solo["Standalone fix"] -->|Direct PR| Candidate
+    Reviewer["Eligible reviewer"] -->|Current approval| Candidate
+    Checks["Required CI"] -->|Passing check| Candidate
+    Human["Project owner"] -->|UI merge only| Main
+```
+
+The arrows identify what each branch or actor contributes. Only the owner can move the [protected branch](glossary.md#protected-branch) through the ordinary UI. A non-author owner can also review. An owner who wrote the PR needs another eligible reviewer. No author can supply their own approval.
+
 ## Review
 
 ```mermaid
@@ -164,6 +184,28 @@ sequenceDiagram
 ```
 
 The machine may integrate a task only after verifying the target is its own development branch and the PR still has the reviewed head. Standalone PRs enter the same protected review at the second step. A changed diff dismisses stale approval. The owner completes the protected merge with passing required CI and current approval through the ordinary UI.
+
+| Decision | Who decides | What to inspect |
+| --- | --- | --- |
+| Is the change ready to try? | Lead | Match the build to the proposed tree, show excluded local work, test results and recovery. An optional preview can go unanswered |
+| Does the change meet the need? | Person testing the candidate | Record the build and observed behavior. A visual review or a successful trial cannot supply a GitHub approval |
+| Can this PR proceed? | GitHub evaluates checks and review | Match the [required check](glossary.md#required-check) and source app to the exact revision. Require one [current approval](glossary.md#current-approval) from an eligible non-author. A green task run covers its own head only |
+| Should main change? | Owner | Require full project acceptance on the final candidate, including required owner scenarios. Repeat it if the candidate changes. Immediately before merge match that head to the current checks and approval. After merging, compare the resulting tree and its CI with the candidate |
+
+## Enforcement layers
+
+**Example goal.** A task may propose a workflow correction. It must leave the guard intact and cannot grant itself authority to change the protected branch.
+
+| Layer | Responsibility | What can go wrong |
+| --- | --- | --- |
+| [Guidance](glossary.md#guidance) | Project instructions explain the supported task route and review requirements | Another tool can ignore prose |
+| [Authorization](glossary.md#authorization) | The owner permits a specific change and grants only necessary access. Inspect existing settings, hooks and trust before activation | Permission to edit a workflow does not permit changing its safeguards |
+| [Enforcement](glossary.md#enforcement) | Native permissions constrain local operations. GitHub evaluates the authenticated actor, current rules and required checks on protected updates | A local hook cannot control an independent hosted edit. A branch rule alone leaves other paths and branches to check |
+| [Independent verification](glossary.md#independent-verification) | Observe the allowed effect and a specific refusal on an authorized disposable target. Check the actor, resulting refs and unchanged guard independently | Missing evidence, a generic failure or a simulated response leaves the real boundary unverified |
+
+Preserve compatible owner choices. If an existing hook or alternative access route leaves protection uncertain, stop the affected operation and show the gap. A maintenance role would need separate review and tests across all reachable routes. This example grants no additional role.
+
+For each [golden invariant](glossary.md#golden-invariant), record [evidence](glossary.md#evidence) for the exact operation. See [denied operations](verification.md#g11) and [protected changes](verification.md#g14).
 
 ## Recovery
 
