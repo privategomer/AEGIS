@@ -3,6 +3,7 @@
 //! and exclude external writers. The advisory lock serializes cooperating calls.
 
 mod files;
+pub mod profile;
 #[cfg(test)]
 mod tests;
 
@@ -48,15 +49,16 @@ pub enum Outcome {
 
 /// The archive is the complete original, including quarantined instructions.
 /// An absent original and an empty file use distinct archive names.
-fn archive_name(original: Option<&str>) -> String {
+fn archive_name(file: &str, original: Option<&str>) -> String {
     let kind = if original.is_some() { "file" } else { "absent" };
     format!(
-        "AGENTS.md.aegis-{kind}-{:x}.bak",
+        "{file}.aegis-{kind}-{:x}.bak",
         Sha256::digest(original.unwrap_or_default())
     )
 }
 
 pub struct Review {
+    file: &'static str,
     path: PathBuf,
     identity: (u64, u64),
     guide: String,
@@ -68,6 +70,9 @@ pub struct Review {
 }
 
 impl Review {
+    pub fn file(&self) -> &str {
+        self.file
+    }
     pub fn directory(&self) -> &Path {
         &self.path
     }
@@ -83,7 +88,7 @@ impl Review {
     pub fn archive(&self) -> Option<&str> {
         self.archive.as_deref()
     }
-    /// Groups describe the forward merge. Restore reactivates the entire original.
+    /// Groups describe the forward Markdown merge. Native settings have no text groups.
     pub fn groups(&self) -> &Groups {
         &self.groups
     }
@@ -96,10 +101,11 @@ impl Review {
             dir.identity()? == self.identity && dir.read(GUIDE)?.as_ref() == Some(&self.guide),
             "Guidance directory or engineering guide changed. Preview again"
         );
-        let current = dir.read(ACTIVE)?;
+        let current = dir.read(self.file)?;
         ensure!(
             current == self.before || current == self.after,
-            "AGENTS.md changed. Preserve the edits and preview again"
+            "{} changed. Preserve the edits and preview again",
+            self.file
         );
         Ok(current)
     }
@@ -124,70 +130,83 @@ impl Review {
             }
             ensure!(
                 dir.read(name)?.as_deref() == Some(original),
-                "Missing or changed guidance archive {name}. Review it before proceeding"
+                "Missing or changed archive {name}. Review it before proceeding"
             );
         }
         if current == self.after {
             return Ok(Outcome::Unchanged);
         }
         self.check(&dir)?;
-        dir.publish(ACTIVE, self.after(), self.before())?;
+        dir.publish(self.file, self.after(), self.before())?;
         ensure!(
             self.check(&Directory::open(&self.path)?)? == self.after,
-            "Guidance verification failed. Inspect AGENTS.md and its archive"
+            "Verification failed. Inspect {} and its archive",
+            self.file
         );
         Ok(Outcome::Changed)
     }
 }
 
 pub fn preview(directory: &Path) -> Result<Review> {
-    inspect(directory, None)
+    inspect(directory, None, None)
 }
 
 /// Supply the archive basename returned by the forward review. Restore only
 /// while AGENTS.md matches that merge or is already restored.
 pub fn preview_restore(directory: &Path, archive: &str) -> Result<Review> {
-    inspect(directory, Some(archive))
+    inspect(directory, None, Some(archive))
 }
 
-fn inspect(path: &Path, restore: Option<&str>) -> Result<Review> {
+fn inspect(path: &Path, checkout: Option<&str>, restore: Option<&str>) -> Result<Review> {
+    let file = if checkout.is_some() {
+        profile::CONFIG
+    } else {
+        ACTIVE
+    };
     let dir = Directory::open(path)?;
     let guide = dir
         .read(GUIDE)?
         .filter(|text| !text.trim().is_empty())
         .context("Provide a nonempty owner-maintained ENGINEERING_PRINCIPLES.md in .codex")?;
-    let before = dir.read(ACTIVE)?;
+    let before = dir.read(file)?;
     let original = match restore {
         None => before.clone(),
         Some(name) => {
             ensure!(
-                name.starts_with("AGENTS.md.aegis-") && !name.contains('/'),
-                "Use the original guidance archive basename"
+                name.starts_with(&format!("{file}.aegis-")) && !name.contains('/'),
+                "Use the original {file} archive basename"
             );
             let data = dir
                 .read(name)?
-                .context("Locate the original guidance archive")?;
-            if name == archive_name(None) && data.is_empty() {
+                .with_context(|| format!("Locate the original {file} archive"))?;
+            if name == archive_name(file, None) && data.is_empty() {
                 None
             } else {
                 ensure!(
-                    name == archive_name(Some(&data)),
-                    "Review mismatched guidance archive {name}"
+                    name == archive_name(file, Some(&data)),
+                    "Review mismatched archive {name}"
                 );
                 Some(data)
             }
         }
     };
-    let (merged, groups) = merge(original.as_deref().unwrap_or_default());
+    let source = original.as_deref().unwrap_or_default();
+    let (merged, groups) = match checkout {
+        None => merge(source),
+        Some(name) => (
+            profile::propose(source, name, &path.join(GUIDE))?,
+            Groups::default(),
+        ),
+    };
     ensure!(
         merged.len() <= files::LIMIT,
-        "Keep merged AGENTS.md within 1 MiB"
+        "Keep merged {file} within 1 MiB"
     );
-    let name = archive_name(original.as_deref());
+    let name = archive_name(file, original.as_deref());
     let (after, archive) = if restore.is_some() {
         ensure!(
             before == original || before.as_ref() == Some(&merged),
-            "AGENTS.md differs from the archived merge. Preserve newer edits before recovery"
+            "{file} differs from the archived merge. Preserve newer edits before recovery"
         );
         (original, Some(name))
     } else if original.as_ref() == Some(&merged) {
@@ -196,12 +215,13 @@ fn inspect(path: &Path, restore: Option<&str>) -> Result<Review> {
         if let Some(saved) = dir.read(&name)? {
             ensure!(
                 saved == original.as_deref().unwrap_or_default(),
-                "Preserve the conflicting guidance archive {name} for review"
+                "Preserve the conflicting archive {name} for review"
             );
         }
         (Some(merged), Some(name))
     };
     Ok(Review {
+        file,
         path: path.into(),
         identity: dir.identity()?,
         guide,

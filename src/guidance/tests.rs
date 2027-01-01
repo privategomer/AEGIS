@@ -291,3 +291,140 @@ fn g05_qualification_in_a_parent_section_cannot_be_dropped() -> Result<()> {
     assert_eq!(fs::read(f.0.join("AGENTS.md"))?, text.as_bytes());
     Ok(())
 }
+
+#[test]
+fn native_settings_keep_preferences_and_stricter_approval_and_undo_exactly() -> Result<()> {
+    use super::profile::{preview, preview_restore};
+    for original in [
+        None,
+        Some(""),
+        Some("# Keep this\r\nmodel = 'sample'\r\napproval_policy = 'never'"),
+    ] {
+        let f = Fixture::new()?;
+        if let Some(text) = original {
+            f.write("config.toml", text.as_bytes())?;
+        }
+        let before = f.snapshot()?;
+        let plan = preview(&f.0, "Project")?;
+        assert_eq!(plan.file(), "config.toml");
+        assert_eq!(plan.before(), original);
+        assert_eq!(plan.apply(Decline)?, Declined);
+        assert_eq!(f.snapshot()?, before);
+        let archive = plan.archive().unwrap();
+        assert!(super::preview_restore(&f.0, archive).is_err());
+        assert_eq!(plan.apply(Approve)?, Changed);
+        let path = f.0.join("config.toml");
+        let text = fs::read_to_string(&path)?;
+        assert!(text.ends_with(original.unwrap_or_default()));
+        let config: toml::Table = toml::from_str(&text)?;
+        assert_eq!(
+            config["approval_policy"].as_str(),
+            Some(if original.is_some_and(|t| t.contains("never")) {
+                "never"
+            } else {
+                "on-request"
+            })
+        );
+        assert_eq!(config["allow_login_shell"].as_bool(), Some(false));
+        assert_eq!(config["web_search"].as_str(), Some("disabled"));
+        assert_eq!(
+            config["shell_environment_policy"]["inherit"].as_str(),
+            Some("none")
+        );
+        assert_eq!(config["default_permissions"].as_str(), Some("aegis"));
+        let profile = &config["permissions"]["aegis"];
+        assert_eq!(profile["network"]["enabled"].as_bool(), Some(false));
+        let guide = f.0.join("ENGINEERING_PRINCIPLES.md");
+        assert_eq!(
+            profile["filesystem"][guide.to_str().unwrap()].as_str(),
+            Some("read")
+        );
+        let tree = &profile["filesystem"][":workspace_roots"];
+        assert_eq!(tree.as_table().unwrap().len(), 9);
+        for (key, expected) in [
+            ("AGENTS.md", "read"),
+            ("Project", "write"),
+            ("Project/.git", "read"),
+            ("Project/.aws", "deny"),
+            ("Project/.ssh", "deny"),
+            ("Project/.env", "deny"),
+            ("Project/.codex", "deny"),
+            ("Project/.agents", "read"),
+            ("**/*.env", "deny"),
+        ] {
+            assert_eq!(tree[key].as_str(), Some(expected));
+        }
+        let saved = f.snapshot()?;
+        assert_eq!(plan.apply(Approve)?, Unchanged);
+        assert_eq!(preview(&f.0, "Project")?.apply(Approve)?, Unchanged);
+        assert!(preview(&f.0, "Other").is_err());
+        assert!(preview_restore(&f.0, "Other", archive).is_err());
+        assert_eq!(f.snapshot()?, saved);
+        let undo = preview_restore(&f.0, "Project", archive)?;
+        assert_eq!(undo.apply(Approve)?, Changed);
+        assert_eq!(undo.apply(Approve)?, Unchanged);
+        assert_eq!(path.try_exists()?, original.is_some());
+        if let Some(original) = original {
+            assert_eq!(fs::read(path)?, original.as_bytes());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn native_settings_stop_on_conflicts_new_edits_and_damaged_backups() -> Result<()> {
+    use super::profile::{preview, preview_restore};
+    let f = Fixture::new()?;
+    let initial = f.snapshot()?;
+    for bad in [
+        "",
+        ".",
+        "..",
+        "../Other",
+        "a/b",
+        "a.git",
+        "*",
+        ".ssh",
+        "AGENTS.md",
+        "a\"b",
+    ] {
+        assert!(preview(&f.0, bad).is_err());
+    }
+    assert_eq!(f.snapshot()?, initial);
+    let plan = preview(&f.0, "Project")?;
+    for invalid in [
+        "broken =",
+        "model='a'\nmodel='b'",
+        "sandbox_mode='danger-full-access'",
+        "default_permissions=':workspace'",
+        "permissions.aegis.network.enabled=true",
+        "approval_policy='sometimes'",
+        "shell_environment_policy.inherit='all'",
+        "allow_login_shell=true",
+        "[profiles.a]\nmodel='x'",
+        "other='private-value'",
+    ] {
+        f.write("config.toml", invalid.as_bytes())?;
+        let before = f.snapshot()?;
+        let error = preview(&f.0, "Project")
+            .err()
+            .expect("Refuse unsupported inputs");
+        assert!(!error.to_string().contains("private-value"));
+        assert!(plan.apply(Approve).is_err());
+        assert_eq!(f.snapshot()?, before);
+    }
+    f.write("config.toml", b"# previous")?;
+    let plan = preview(&f.0, "Project")?;
+    let backup = plan.archive().unwrap();
+    f.write(backup, b"collision")?;
+    assert!(plan.apply(Approve).is_err());
+    f.write(backup, b"# previous")?;
+    assert_eq!(plan.apply(Approve)?, Changed);
+    assert!(super::preview_restore(&f.0, backup).is_err());
+    let undo = preview_restore(&f.0, "Project", backup)?;
+    f.write("config.toml", b"# newer")?;
+    let before = f.snapshot()?;
+    assert!(undo.apply(Approve).is_err());
+    assert_eq!(before, f.snapshot()?);
+    Ok(())
+}

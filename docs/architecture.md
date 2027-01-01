@@ -2,6 +2,8 @@
 
 AEGIS aims to let an owner set up a protected project and start ordinary development by running `codex` from its private workspace. The M0 foundation is a Rust library for checking repository protections, Actions settings and workflow results. The component and code views show the library exercised by a test harness after a repository has been seeded. The other views describe the intended system. Provisioning, interactive setup, native session startup and hosted enforcement each need verification in their own environment.
 
+System Setup now includes separate checks for machine access, the recorded PR author and a reviewed hook. Its guidance and native settings reviews share one recovery mechanism. The caller authenticates the owner, shows both versions privately and excludes other writers. Each file needs its own approval and backup. If the second review stops, keep the first change or review its undo before retrying. The native client determines effective permissions at startup.
+
 ## Context
 
 ```mermaid
