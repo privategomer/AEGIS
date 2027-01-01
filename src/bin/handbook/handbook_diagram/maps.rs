@@ -1,4 +1,4 @@
-//! Placement for the five architecture views. Only positions and visual roles
+//! Placement for the architecture views. Only positions and visual roles
 //! live here. Names, edges, labels and boundary membership come from Mermaid.
 use super::{escape, Card, Edge, Graph, Layout, Result, Route, Shape};
 use std::collections::BTreeMap;
@@ -47,6 +47,17 @@ const TRUST: &[Slot] = &[
     ("Reviewer", 115, 254, 202, "Person"),
     ("Host", 718, 254, 178, "External"),
 ];
+const PULL_REQUESTS: &[Slot] = &[
+    ("TaskA", 115, 60, 190, "Branch"),
+    ("TaskB", 415, 60, 190, "Branch"),
+    ("Milestone", 265, 227, 202, "Branch"),
+    ("Solo", 700, 60, 192, "Branch"),
+    ("Reviewer", 100, 423, 174, "Person"),
+    ("Candidate", 410, 423, 166, "Review"),
+    ("Checks", 720, 423, 170, "Service"),
+    ("Human", 100, 593, 174, "Person"),
+    ("Main", 410, 593, 166, "Branch"),
+];
 
 pub(super) fn layout<'a>(graph: &Graph<'a>, view: &str, direction: &str) -> Result<Layout<'a>> {
     let (title, dir, height, slots) = match view {
@@ -55,6 +66,7 @@ pub(super) fn layout<'a>(graph: &Graph<'a>, view: &str, direction: &str) -> Resu
         "architecture-components" => ("Component diagram", "flowchart TB", 567, COMPONENTS),
         "architecture-deployment" => ("Deployment diagram", "flowchart TB", 550, DEPLOYMENT),
         "architecture-trust-boundaries" => ("Trust boundaries", "flowchart LR", 464, TRUST),
+        "architecture-pull-request-map" => ("Pull request map", "flowchart TB", 676, PULL_REQUESTS),
         _ => return Err(format!("provide a map layout for {view}")),
     };
     if direction != dir
@@ -62,7 +74,9 @@ pub(super) fn layout<'a>(graph: &Graph<'a>, view: &str, direction: &str) -> Resu
         || graph.group.is_some()
             != matches!(
                 view,
-                "architecture-deployment" | "architecture-trust-boundaries"
+                "architecture-deployment"
+                    | "architecture-trust-boundaries"
+                    | "architecture-pull-request-map"
             )
     {
         return Err(format!("check direction, boundary and layout of {view}"));
@@ -76,6 +90,7 @@ pub(super) fn layout<'a>(graph: &Graph<'a>, view: &str, direction: &str) -> Resu
         let inside = match view {
             "architecture-deployment" => id != "G",
             "architecture-trust-boundaries" => id == "Host",
+            "architecture-pull-request-map" => matches!(id, "Candidate" | "Main"),
             _ => false,
         };
         if node.shape != Shape::Action || node.grouped != inside {
@@ -97,6 +112,8 @@ pub(super) fn layout<'a>(graph: &Graph<'a>, view: &str, direction: &str) -> Resu
         (_, Some(group)) => {
             let (x, y, w, h, tx, ty) = if view == "architecture-deployment" {
                 (5, 7, 810, 344, 26, 35)
+            } else if view == "architecture-pull-request-map" {
+                (305, 335, 210, 324, 339, 649)
             } else {
                 (621, 70, 194, 365, 636, 405)
             };
@@ -119,6 +136,9 @@ pub(super) fn layout<'a>(graph: &Graph<'a>, view: &str, direction: &str) -> Resu
 pub(super) fn route(e: &Edge, a: &Card, b: &Card) -> Route {
     let mid = ((a.x + b.x) / 2, (a.y + b.y) / 2);
     let (bends, x, y, width) = match (e.from, e.to) {
+        ("Solo", "Candidate") => (vec![(700, 227)], 584, 304, 106),
+        ("Milestone", "Candidate") => (vec![], 337, 315, 127),
+        ("Reviewer" | "Checks" | "Human", "Candidate" | "Main") => (vec![], mid.0, mid.1, 107),
         ("Owner", "G") if a.role == "Session" => (
             vec![(296, a.y), (296, 375), (330, 375), (330, 411)],
             317,
