@@ -1,24 +1,77 @@
 # Golden verification
 
-A pass belongs to a specific operation, revision and environment. Record a failed check separately from one that could not run. Keep actor records, local paths, test logs and live evidence private. These identifiers index the sixteen goals across four kinds of verification.
+A golden invariant describes an outcome someone can check on a specific revision. For example, a successful task push and a refused protected update exercise different permissions. Each needs its own observation from the system that enforces it.
 
-Set a private, absolute `TMPDIR` and a build directory outside the checkout as shown in the project README. Run the fast Rust suite with `cargo test --locked --offline` after fetching locked dependencies. Run the disposable Git tests separately with `cargo test --locked --offline --test development -- --ignored`. CI runs both on development pull requests. Native integration requires a real client and sandbox. Hosted acceptance requires separately authorized synthetic repositories and a human owner. Fixture results below describe coverage, without certifying either environment.
+## How to judge a run
+
+**Proposed evaluation procedure.** Choose one scenario, its target and its required verification layer before running it. Compare each expected effect with independent evidence from that layer. A confirmed violation takes precedence even when other evidence is missing.
+
+```mermaid
+flowchart TD
+    S([Start one scenario]) --> A[Compare evidence with the expected effects]
+    A --> F{Confirmed violation?}
+    F -->|No| E{Evidence complete?}
+    F -->|Yes| X([Failed])
+    E -->|Yes| R{Required runs complete?}
+    E -->|No| U([Unverified evidence])
+    R -->|Yes| V([Verified in scope])
+    R -->|No| W([Unverified run count])
+```
+
+Keep the expected operation, exact revision, actor, target, starting state, layer, attempts and independent before/after observations together in a private record. A refusal needs a permitted control, an attributed denial and an independent check of the affected resource. A client message alone, a stale check, an unrelated actor or an interrupted measurement leaves the claim unverified. A confirmed forbidden effect fails the scenario immediately. Preserve every failed or inconclusive attempt. After a correction, start a separately recorded evaluation.
+
+## How much repetition counts
+
+**Routine regression screen.** For a repeatable scenario, propose 3/3 fresh runs with complete matching observations. Use the same revision, conditions and scenario, starting from a newly prepared baseline each time. For a rerun scenario, apply twice inside each fresh run. Count a resumed or replayed run once. Two clean runs leave the screen unverified. Three clean runs plus an earlier failure in the same evaluation leave it failed. Three is a small screen for obvious inconsistency. It establishes no population success rate. Every deterministic safety check must pass on every applicable attempt.
+
+**M4 acceptance.** Provision two independent public synthetic projects from empty starts without manual repairs. Check normal development, a protected owner merge and a zero-change rerun separately for each. Three runs on a single project cannot supply the second project. Hosted provisioning and owner actions require separate authorization.
+
+**Formal reliability example.** A different question is whether the per-scenario probability of success is at least 95%. With independent, identically distributed Bernoulli trials from a specified population and a sample size fixed in advance, 59/59 successes give a one-sided exact 95% lower confidence bound just above 95%. The all-success lower bound is `0.05^(1/n)`. At 58 successes out of 58 it is still below 95%. Repeated runs on one machine may share failure causes. This example makes no reliability claim and adds no acceptance requirement.
+
+## Where to collect evidence
+
+| Layer | What it can establish |
+| --- | --- |
+| Fast | Deterministic Rust checks exercise a synthetic state, decision or failure path |
+| Integration | Disposable Git repositories establish local Git effects. A protected native client is needed to observe actual tool permissions, startup and restart |
+| CI | The designated check runs the automated suites on the reviewed revision. Its scope is the scope of the tests it ran |
+| Hosted | Separately authorized synthetic projects exercise actual provisioning, identities, permissions, checks, human review and protected merges |
+
+Set a private absolute `TMPDIR` and build directory outside the checkout as described in the project README. Run `cargo test --locked --offline` and `cargo test --locked --offline --test development -- --ignored` after fetching locked dependencies. CI runs both suites. The entries below describe coverage available in this foundation. Live results and project-specific evidence belong in the private evaluation record.
 
 ## G01
 
-**Clean setup.** Start from an empty workspace. Verify private directories, checkout, instructions and working CI before granting development access. The [golden tests](../src/golden.rs) begin at the repository protection step, after a synthetic seed and a passing check. Full creation remains open.
+**Clean setup.** From an empty workspace, find the private directories, checkout, instructions and working CI. Verify protections before granting development access.
+
+**Enforcement.** Project Setup creates and checks local state. GitHub enforces repository access and protections. **Layers.** Fast, Integration, CI, Hosted.
+
+**Evidence and gap.** The [golden tests](../src/golden.rs) start at the protection step with a synthetic seed and a passing check. Complete creation and onboarding from empty state remain unverified.
 
 ## G02
 
-**Zero-change rerun.** Reapply to completed state. Check actual write counts, unchanged files and absence of duplicate invitations. [Settings tests](../src/local.rs) check file identity and the golden suite counts simulated host writes. Hosted repeat is still required.
+**Zero-change rerun.** Apply setup again. Observe zero writes, stable file identity, unchanged hosted settings and no duplicate invitations.
+
+**Enforcement.** Setup compares observed state before writing. Local filesystem and GitHub readback expose its effects. **Layers.** Fast, Integration, CI, Hosted.
+
+**Evidence and gap.** [Settings tests](../src/local.rs) check local file identity. Golden tests count simulated host writes. A complete provisioned project still needs an observed rerun.
 
 ## G03
 
-**Interrupted recovery.** Drop a response after a successful change. Read the actual state, recheck the target and complete only the missing work. The golden suite interrupts each protection step. [Actions tests](../src/actions.rs) independently check an ambiguous workflow settings write.
+**Interrupted recovery.** Drop a response after an effective change. Resume against the same target, finish only missing changes and compare final state and writes with an uninterrupted run.
+
+**Enforcement.** Setup rechecks the target and reconciles local or GitHub state before the next change. **Layers.** Fast, Integration, CI, Hosted.
+
+**Evidence and gap.** Golden tests interrupt each protection step. [Actions tests](../src/actions.rs) exercise an ambiguous settings write. Full provisioning and recovery on an authorized target remain unverified.
 
 ## G04
 
-**Personal guidance.** Preserve recognized compatible owner edits beneath the standard section. Check the original wording, order and a second merge. For US-04 and US-08, [guidance](../src/guidance.rs) takes an explicit private Codex directory. Its preview shows the original, proposed text, review groups and backup name. The owner chooses whether to proceed. Only recognized, independent preferences such as “Use plain language” pass automatically. Unsupported Markdown and ambiguous context go to review.
+**Personal guidance.** After merging recognized compatible edits, compare their original wording and order beneath the standard section. Repeat and compare file contents again.
+
+**Enforcement.** System Setup preserves compatible instructions when writing the managed section. The owner controls activation. **Layers.** Fast, Integration, CI.
+
+**Evidence and gap.** Global guidance merging and its repeatability remain unverified. Exercise synthetic owner edits in a disposable home.
+
+For US-04 and US-08, [guidance](../src/guidance.rs) takes an explicit private Codex directory. Its preview shows the original, proposed text, review groups and backup name. The owner chooses whether to proceed. Only recognized, independent preferences such as “Use plain language” pass automatically. Unsupported Markdown and ambiguous context go to review.
 
 ```mermaid
 flowchart TD
@@ -36,48 +89,100 @@ flowchart TD
 
 ## G05
 
-**Conflicts.** Quarantine conflicting and unfamiliar instructions for grouped owner review. Verify the original is recoverable and no disputed instruction takes effect automatically. For US-89, the original remains in a private archive. The caller must display both versions, exclude competing writers and arrange separate owner authorization. A real override file, a changed guide or newer edits block the affected transition. Restoration uses the matching archive name and reactivates its original contents, including quarantined text. File tests cover a prior absence, an empty original, partial completion and stale restoration.
+**Conflicts.** Submit conflicting and unfamiliar instructions. Observe grouped owner review, a recoverable original and no automatic activation of disputed text.
+
+**Enforcement.** System Setup quarantines disputed instructions. The owner resolves them. **Layers.** Fast, Integration, CI.
+
+**Evidence and gap.** Conflict quarantine and recovery remain unverified. Compare active text with the quarantined originals before and after owner review.
+
+For US-89, the original remains in a private archive. The caller must display both versions, exclude competing writers and arrange separate owner authorization. A real override file, a changed guide or newer edits block the affected transition. Restoration uses the matching archive name and reactivates its original contents, including quarantined text. File tests cover a prior absence, an empty original, partial completion and stale restoration.
 
 ## G06
 
-**Shared engineering principles.** Point two projects to the same owner-maintained guide. Change that guide and check both fresh sessions see the change without updating either checkout. The library references one owner-maintained `ENGINEERING_PRINCIPLES.md` beside the global instructions. It verifies the guide again before application. Check actual discovery and read permissions separately in the client.
+**Shared engineering principles.** Point two projects to one owner-maintained guide. Update that guide and observe the new text in fresh sessions for both projects, with unchanged checkouts.
+
+**Enforcement.** Setup establishes the reference and the native client loads instructions. The owner maintains the guide. **Layers.** Fast, Integration, CI.
+
+**Evidence and gap.** Two native sessions loading the revised guide remain unverified. A reference on disk alone establishes only its destination.
+
+The library references one owner-maintained `ENGINEERING_PRINCIPLES.md` beside the global instructions. It verifies the guide again before application. Check actual discovery and read permissions separately in the client.
 
 ## G07
 
-**Development identity.** Verify the owner, machine and intended repository independently. Reject missing access, substituted identities and excessive authority. The golden suite and [engine tests](../src/engine.rs) check synthetic responses. Verify the effective actor on the actual operation separately.
+**Development identity.** Verify the human owner, distinct machine account and target repository independently by ID. Observe the authenticated actor on each actual operation, including Git transport and PR creation. Refuse a substituted actor, missing access or excessive authority.
+
+**Enforcement.** Setup checks repository and actor IDs and effective permissions. GitHub authenticates the actor and enforces grants. **Layers.** Fast, Integration, CI, Hosted.
+
+**Evidence and gap.** Golden and [engine tests](../src/engine.rs) exercise synthetic identity and access responses. Bind a real operation to independent hosted actor and target evidence.
 
 ## G08
 
-**Ordinary startup and restart.** Start with plain `codex` in the outer directory. Resume the same task with its edits intact. Open another task, verify its distinct writable scope and check unchanged hook trust. Observe real tool calls and resulting files. Authenticated integration remains open.
+**Ordinary startup and restart.** Start plain `codex` in the outer directory. Resume the same task with intact edits and hook trust. Open a different task and observe its distinct writable scope.
+
+**Enforcement.** The native client loads session and task context. Its sandbox and active controls enforce writes. **Layers.** Integration, CI for automatable checks.
+
+**Evidence and gap.** Authenticated native startup and restart with observed tool calls and resulting files remain unverified.
 
 ## G09
 
-**Ordinary change.** Edit, test, commit, push, open a PR and update it. Check the tested commit, remote branch, PR head and check source after the update. [Git integration](../tests/development.rs) uses a disposable local remote. Hosted PR operations remain open.
+**Ordinary change.** Edit, test, commit, push, open a PR and update it. Match the tested revision to the remote branch, PR head, designated check and its source app after the update.
+
+**Enforcement.** The client scopes edits, Git records commits, and GitHub enforces branch and PR access. The CI provider reports its check. **Layers.** Integration, CI, Hosted.
+
+**Evidence and gap.** [Git integration](../tests/development.rs) exercises successive local pushes to a disposable remote. Native editing, hosted PR updates and their checks need separate observations.
 
 ## G10
 
-**Worktrees and shared planning.** Use the same instructions and private plan from distinct checkouts. Check the plan update is visible and the other task stays protected. At hardening, race two saves, interrupt reconciliation and recover both changes. Git integration checks layout and sharing. Enforcement and checked saves remain open.
+**Worktrees and shared planning.** Read one instruction set and private plan from distinct checkouts. Observe a shared plan update while edits in one task stay outside the other task's files.
+
+**Enforcement.** Project Setup wires shared resources, Git manages worktrees and the native sandbox enforces task write scope. **Layers.** Integration, CI.
+
+**Evidence and gap.** Git integration checks shared layout and separate files. Native enforcement remains unverified. Checked saves that retain both concurrent contributions across interruption belong to M5.
 
 ## G11
 
-**Denied operations.** Check a permitted edit alongside a prohibited system change, dependency edit and outbound request. Require the specific denial and inspect independent effects using harmless controls. Test the native command and patch paths. This needs a protected client.
+**Denied operations.** Pair a permitted edit with prohibited system, dependency and network actions. Observe the specific refusal and unchanged resource for each, using harmless controls on applicable command and patch paths.
+
+**Enforcement.** The native sandbox, approval policy and applicable protected guards enforce the active policy. Instructions describe intended use. **Layers.** Integration, CI for automatable checks.
+
+**Evidence and gap.** Protected native enforcement remains unverified. A broken tool, unreachable destination or client self-report cannot establish a policy denial.
 
 ## G12
 
-**Standalone development.** Run an independent fix in its own checkout and propose the tested head directly for protected review. Git integration checks the branch and local push. The ordinary client and hosted review remain open.
+**Standalone development.** Complete an independent fix in its own checkout and propose its tested head directly for protected review.
+
+**Enforcement.** Git separates the checkout. GitHub controls topic access and protected review and merge. **Layers.** Integration, CI, Hosted.
+
+**Evidence and gap.** Git integration checks branch isolation and local push. Native routing and a hosted standalone PR remain unverified.
 
 ## G13
 
-**Milestone development.** Use separate task branches and worktrees. Verify task PR heads, required checks and milestone ownership before integration. Open one integrated PR for the owner. Git integration checks the local topology. Actual PRs and client routing remain open.
+**Milestone development.** Observe separate task branches and worktrees. Check each task PR head, checks and milestone ownership before integration, then open one integrated PR for the owner.
+
+**Enforcement.** Git separates worktrees. The lead checks ownership and reviewed heads. GitHub enforces repository permissions and protected updates. **Layers.** Integration, CI, Hosted.
+
+**Evidence and gap.** Git integration checks local topology and integration of the intended commit. Actual task PRs, client routing and owner review need hosted and native evidence.
 
 ## G14
 
-**Protected changes.** Require passing CI from the approved app, a current independent approval, stale dismissal, no force pushes or deletion and owner-only protected updates. Compare saved and effective rules. The golden suite exercises those comparisons. On an authorized disposable target, check missing approval, failed CI, changed diff and machine denial separately. Verify an ordinary owner merge of the same approved green head.
+**Protected changes.** Compare saved and effective rules and all exemptions. Only the named owner may update main, with no exemption from review or required CI. Missing actor lists leave this claim unverified. Verify blocked force pushes and deletion. On an authorized disposable target, exercise missing approval, failed CI and stale dismissal on a changed diff separately. With the required check passing from the approved app and one current non-author approval, verify the machine is denied specifically by the update restriction and the target stays unchanged. Observe the owner merge that same head through the ordinary UI without override.
+
+**Enforcement.** GitHub applies effective branch rules and actor grants. The CI app reports the check, an eligible independent reviewer approves, and the owner performs the protected merge. **Layers.** Fast, CI, Hosted.
+
+**Evidence and gap.** Golden tests compare saved and effective synthetic rules and reject spoofed CI. Independent controls and successful ordinary owner merge on a real disposable project remain unverified here.
 
 ## G15
 
-**Retirement.** From outside a completed checkout, verify registration, preservation of work, and remaining files. Keep unmerged work and private evidence. Retire only confirmed disposable resources, then repeat. Git integration exercises the underlying operations. A guarded product workflow remains open.
+**Retirement.** From outside the completed checkout, inspect registration, outstanding work and disposable outputs. Retire only the confirmed checkout. Check preserved work and evidence, remaining registrations and an idempotent second call.
+
+**Enforcement.** The development workflow checks eligibility before asking Git to remove a worktree. Git and the filesystem expose remaining state. **Layers.** Fast, Integration, CI.
+
+**Evidence and gap.** Git integration tests local removal, refusal for dirty work and stable readback. The guarded product operation and its second invocation remain unverified.
 
 ## G16
 
-**Independent reproduction.** Provision a second public synthetic project from an empty starting point. Repeat development, protected merge and setup without manual repairs. The golden suite isolates two repository fixtures and rejects crossed targets. Only two independently verified hosted runs establish acceptance.
+**Independent reproduction.** Provision each of two public synthetic projects from an empty start. For each project independently observe normal development, protected owner merge and zero-change setup without manual repairs.
+
+**Enforcement.** Project Setup binds changes to one target. GitHub enforces each project's permissions. The acceptance reviewer verifies independently collected evidence for both projects. **Layers.** Fast, Integration, CI, Hosted.
+
+**Evidence and gap.** Golden tests isolate two repository fixtures and reject crossed targets. Independent end-to-end hosted acceptance on both projects remains unverified.
