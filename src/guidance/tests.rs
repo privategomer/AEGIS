@@ -186,6 +186,9 @@ fn g05_ambiguous_context_and_near_matches_stay_in_review() -> Result<()> {
         "```\n- Use plain language\n```",
         "- Include test results\u{200b}",
         "- Use plain language\r",
+        // An unscoped condition can qualify the whole guide, even a known heading.
+        "Only for release summaries:\n# Preferences\n- Be concise.\n",
+        "- Custom café.\n# Preferences\n- Be concise.\n",
     ] {
         f.write("AGENTS.md", text.as_bytes())?;
         let review = preview(&f.0)?;
