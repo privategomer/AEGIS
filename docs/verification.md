@@ -113,7 +113,7 @@ The library references one owner-maintained `ENGINEERING_PRINCIPLES.md` beside t
 
 **Enforcement.** Setup checks repository and actor IDs and effective permissions. GitHub authenticates the actor and enforces grants. **Layers.** Fast, Integration, CI, Hosted.
 
-**Evidence and gap.** The [identity verifier](../src/identity.rs) reads the authenticated machine account and the repository through a caller-supplied machine session. It checks ordinary write access, then reads the open PR independently to match its author, repositories, branches and exact revision. [Tests](../src/identity/tests.rs) substitute an owner session, omit fields and change the PR head.
+**Evidence and gap.** The [identity verifier](../src/identity.rs) reads the authenticated machine account and the repository through a caller-supplied machine session. It checks ordinary write access, then reads the open PR independently to match its author, repositories, branches and exact revision. Tests in `src/identity/tests.rs` substitute an owner session, omit fields and change the PR head.
 
 On a shared OS login, the caller must pin the machine session and refuse missing credentials without a fallback. Check the Git transport separately. An API response cannot identify the account behind a Git push or demonstrate that another client cannot access owner credentials. Use disposable stand-ins to compare alternate clients inside and outside the sandbox.
 
