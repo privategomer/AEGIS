@@ -2,6 +2,7 @@
 pub mod actions;
 pub mod config;
 pub mod guidance;
+pub mod hook_review;
 pub mod rules;
 pub mod workflow;
 
