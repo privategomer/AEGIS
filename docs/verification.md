@@ -69,7 +69,23 @@ Set a private absolute `TMPDIR` and build directory outside the checkout as desc
 
 **Enforcement.** System Setup preserves compatible instructions when writing the managed section. The owner controls activation. **Layers.** Fast, Integration, CI.
 
-**Evidence and gap.** Global guidance merging and its repeatability remain unverified. Exercise synthetic owner edits in a disposable home.
+**Evidence and gap.** Disposable file tests check merging and a second run without changes. Confirm separately which instructions a fresh client session actually uses.
+
+For US-04 and US-08, [guidance](../src/guidance.rs) takes an explicit private Codex directory. Its preview shows the original, proposed text, review groups and backup name. The owner chooses whether to proceed. Only recognized, independent preferences such as “Use plain language” pass automatically. Unsupported Markdown and ambiguous context go to review.
+
+```mermaid
+flowchart TD
+    S([Start]) --> A[Owner inspects proposed guidance]
+    A --> B{Approve these inputs?}
+    B -->|Approve| D[Recheck directory and shared guide]
+    B -->|Decline| C([Keep original guidance])
+    D --> E[Save the original before replacing guidance]
+    E --> F[Read back the result]
+    F --> G{Next review?}
+    G -->|Same guidance| H([Skip the write])
+    G -->|Restore| I[Check the archive and active bytes before undo]
+    I --> J([Undo check complete])
+```
 
 ## G05
 
@@ -77,7 +93,9 @@ Set a private absolute `TMPDIR` and build directory outside the checkout as desc
 
 **Enforcement.** System Setup quarantines disputed instructions. The owner resolves them. **Layers.** Fast, Integration, CI.
 
-**Evidence and gap.** Conflict quarantine and recovery remain unverified. Compare active text with the quarantined originals before and after owner review.
+**Evidence and gap.** File tests compare active text with the archived original. An unfamiliar introduction can qualify the whole document, so even a familiar section following it waits for review. Verify the review experience and effective instructions separately.
+
+For US-89, the original remains in a private archive. The caller must display both versions, exclude competing writers and arrange separate owner authorization. A real override file, a changed guide or newer edits block the affected transition. Restoration uses the matching archive name and reactivates its original contents, including quarantined text. File tests cover a prior absence, an empty original, partial completion and stale restoration.
 
 ## G06
 
@@ -86,6 +104,8 @@ Set a private absolute `TMPDIR` and build directory outside the checkout as desc
 **Enforcement.** Setup establishes the reference and the native client loads instructions. The owner maintains the guide. **Layers.** Fast, Integration, CI.
 
 **Evidence and gap.** Two native sessions loading the revised guide remain unverified. A reference on disk alone establishes only its destination.
+
+The library references one owner-maintained `ENGINEERING_PRINCIPLES.md` beside the global instructions. It verifies the guide again before application. Check actual discovery and read permissions separately in the client.
 
 ## G07
 
