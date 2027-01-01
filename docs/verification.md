@@ -127,6 +127,23 @@ Set a private absolute `TMPDIR` and build directory outside the checkout as desc
 
 **Evidence and gap.** Protected native enforcement remains unverified. A broken tool, unreachable destination or client self-report cannot establish a policy denial.
 
+For US-51, an owner reviews a hook once and a developer resumes the same policy in a second task. The [hook verifier](../src/hook_review.rs) checks one synchronous command hook against a fresh native `hooks/list` reply for the requested directories. A trusted command path can still point to different executable contents. Check both the definition and the executable against the owner's reviewed bytes.
+
+```mermaid
+flowchart TD
+    S([Start]) --> A[Owner reviews definition and guard]
+    A --> B[Codex records native trust]
+    B --> C[Request a fresh hook list for each task]
+    C --> D{One trusted, enabled hook?}
+    D -->|Yes| F{Definition and code match?}
+    D -->|No| E([Stop and show mismatch])
+    F -->|Yes| G[Verify allowed and denied tool calls]
+    F -->|No| E
+    G --> Z([Checks complete])
+```
+
+The caller supplies protected review data, stable files and the permitted task paths. The library compares the observations and checks execute permission for the current process. It cannot approve a hook or prevent a later change. Test a changed matcher, a disabled hook and a replaced executable separately. In an isolated client, allow an ordinary edit and deny a test manifest edit with both the shell and the patch tool. Check the resulting files after each session. A trusted status alone cannot establish enforcement.
+
 ## G12
 
 **Standalone development.** Complete an independent fix in its own checkout and propose its tested head directly for protected review.
