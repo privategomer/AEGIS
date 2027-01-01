@@ -1,14 +1,16 @@
 //! Build the offline edition from the checked-in Markdown and Mermaid sources.
 mod handbook_diagram;
+mod journey;
 mod sequence;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::Path;
 
 type Result<T> = std::result::Result<T, String>;
-const CHAPTERS: [&str; 3] = ["architecture", "journeys", "verification"];
+type Anchors = BTreeMap<String, Option<String>>;
+const CHAPTERS: [&str; 4] = ["architecture", "journeys", "verification", "glossary"];
 const START: &str = "<!doctype html>\n<!-- Generated AEGIS handbook -->\n";
 
 fn escape(s: &str) -> String {
@@ -33,7 +35,7 @@ fn slug(title: &str) -> String {
         .join("-")
 }
 
-fn inline(mut s: &str, anchors: &BTreeSet<String>) -> Result<String> {
+fn inline(mut s: &str, anchors: &Anchors) -> Result<String> {
     let mut out = String::new();
     while let Some(pos) = s.find(['`', '[', '*']) {
         out.push_str(&escape(&s[..pos]));
@@ -52,10 +54,11 @@ fn inline(mut s: &str, anchors: &BTreeSet<String>) -> Result<String> {
             let label = escape(label);
             if let Some((chapter, section)) = target.split_once(".md#") {
                 let id = format!("{chapter}-{section}");
-                if !anchors.contains(&id) {
-                    return Err(format!("unknown link target {target}"));
+                match anchors.get(&id) {
+                    None => return Err(format!("unknown link target {target}")),
+                    Some(Some(definition)) => out.push_str(&format!(r##"<span class="term"><a href="#{id}" aria-describedby="{id}-definition">{label}</a><span class="definition" aria-hidden="true"> ({})</span></span>"##, escape(definition))),
+                    Some(None) => out.push_str(&format!("<a href=\"#{}\">{label}</a>", escape(&id))),
                 }
-                out.push_str(&format!("<a href=\"#{}\">{label}</a>", escape(&id)));
             } else if let Some(path) = target.strip_prefix("../") {
                 // The edition can travel independently of its checkout.
                 let (dir, file) = path
@@ -90,7 +93,7 @@ fn cells(line: &str) -> Result<Vec<&str>> {
         .collect())
 }
 
-fn table(lines: &[&str], anchors: &BTreeSet<String>) -> Result<String> {
+fn table(lines: &[&str], anchors: &Anchors) -> Result<String> {
     let headings = cells(lines[0])?;
     let separators = cells(lines.get(1).ok_or("missing table separator")?)?;
     if separators.len() != headings.len()
@@ -122,7 +125,7 @@ fn table(lines: &[&str], anchors: &BTreeSet<String>) -> Result<String> {
     Ok(out + "</tbody></table></div>")
 }
 
-fn chapter(id: &str, doc: &str, anchors: &BTreeSet<String>) -> Result<(String, String)> {
+fn chapter(id: &str, doc: &str, anchors: &Anchors) -> Result<(String, String)> {
     let mut lines = doc.lines().peekable();
     let title = lines
         .next()
@@ -133,12 +136,15 @@ fn chapter(id: &str, doc: &str, anchors: &BTreeSet<String>) -> Result<(String, S
         format!("<details><summary>{title}</summary><ul><li><a href=\"#{id}\">Overview</a></li>");
     let mut body = format!("<section id=\"{id}\"><h2>{title}</h2>");
     let mut view = id.to_owned();
+    let mut section_title = "";
+    let mut pairs = BTreeSet::new();
     let mut illustrated = BTreeSet::new();
     while let Some(line) = lines.next() {
         if line.trim().is_empty() {
             continue;
         }
         if let Some(title) = line.strip_prefix("## ") {
+            section_title = title;
             let anchor = format!("{id}-{}", slug(title));
             view.clone_from(&anchor);
             let caption = lines
@@ -153,6 +159,13 @@ fn chapter(id: &str, doc: &str, anchors: &BTreeSet<String>) -> Result<(String, S
                 escape(title)
             ));
             body.push_str(&format!("<h3 id=\"{anchor}\">{}</h3>", escape(title)));
+        } else if id == "journeys" && line.starts_with("### Before | ") {
+            if section_title.is_empty() || !pairs.insert(view.clone()) {
+                return Err(format!(
+                    "give each journey pair a separate heading in {view}"
+                ));
+            }
+            body.push_str(&journey::render(line, section_title, &view, &mut lines)?);
         } else if line == "```mermaid" {
             let mut source = Vec::new();
             while let Some(line) = lines.next_if(|s| *s != "```") {
@@ -185,6 +198,8 @@ fn chapter(id: &str, doc: &str, anchors: &BTreeSet<String>) -> Result<(String, S
             body.push_str("</ul>");
         } else if line.starts_with(['#', '>']) || line.starts_with("```") {
             return Err(format!("unsupported block {line}"));
+        } else if id == "glossary" {
+            body.push_str(&format!("<p id=\"{view}-definition\">{}</p>", escape(line)));
         } else {
             body.push_str(&format!("<p>{}</p>", inline(line, anchors)?));
         }
@@ -192,15 +207,37 @@ fn chapter(id: &str, doc: &str, anchors: &BTreeSet<String>) -> Result<(String, S
     Ok((nav + "</ul></details>", body + "</section>"))
 }
 
-fn edition(docs: &[String; 3]) -> Result<String> {
-    let mut anchors = BTreeSet::new();
+fn glossary(doc: &str) -> Result<Vec<(String, String)>> {
+    let mut lines = doc.lines().skip(1).filter(|line| !line.trim().is_empty());
+    let mut entries = Vec::new();
+    while let Some(line) = lines.next() {
+        let heading = line
+            .strip_prefix("## ")
+            .filter(|h| !slug(h).is_empty())
+            .ok_or_else(|| format!("glossary.md: expected a term heading, received {line}"))?;
+        let definition = lines
+            .next()
+            .filter(|s| !s.starts_with(['#', '|', '`']) && !s.starts_with("- "))
+            .ok_or_else(|| {
+                format!("glossary.md: expected one plain-text definition for {heading}")
+            })?;
+        entries.push((format!("glossary-{}", slug(heading)), definition.to_owned()));
+    }
+    Ok(entries)
+}
+
+fn edition(docs: &[String; 4]) -> Result<String> {
+    let mut anchors = Anchors::new();
     for (id, doc) in CHAPTERS.iter().zip(docs) {
         for title in doc.lines().filter_map(|s| s.strip_prefix("## ")) {
             let anchor = format!("{id}-{}", slug(title));
-            if !anchors.insert(anchor.clone()) {
+            if anchors.insert(anchor.clone(), None).is_some() {
                 return Err(format!("duplicate heading {anchor}"));
             }
         }
+    }
+    for (term, definition) in glossary(&docs[3])? {
+        anchors.insert(term, Some(definition));
     }
     let mut nav = String::new();
     let mut body = String::from(
@@ -268,7 +305,7 @@ fn run() -> Result<()> {
     let [docs, output] = args.as_slice() else {
         return Err("usage: handbook DOCS_DIRECTORY OUTPUT.html".into());
     };
-    let mut chapters = [String::new(), String::new(), String::new()];
+    let mut chapters = std::array::from_fn(|_| String::new());
     for (id, input) in CHAPTERS.iter().zip(&mut chapters) {
         let path = Path::new(docs).join(format!("{id}.md"));
         *input = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -326,6 +363,7 @@ mod tests {
             include_str!("../../../docs/architecture.md"),
             include_str!("../../../docs/journeys.md"),
             include_str!("../../../docs/verification.md"),
+            include_str!("../../../docs/glossary.md"),
         ];
         let html = edition(&docs.map(str::to_owned)).unwrap();
         for n in 1..=16 {
@@ -338,21 +376,53 @@ mod tests {
             .iter()
             .map(|s| s.matches("```mermaid").count())
             .sum::<usize>();
-        assert!(diagrams >= 16);
+        let paired = docs[1].matches("### Before | ").count();
+        assert_eq!(paired, 5, "keep each chapter's paired journey");
+        for (route, action) in [
+            ("32", "Accept matching ID"),
+            ("42", "Approve current head"),
+            ("02", "Merge in protected UI"),
+        ] {
+            let (before, _) = html.split_once(&format!(">{action}</text>")).unwrap();
+            let row = before.rsplit_once("<g data-route=").unwrap().1;
+            assert!(row.starts_with(&format!("\"{route}\"")), "{action}");
+        }
+        let map = html
+            .split_once("architecture-pull-request-map-title")
+            .unwrap()
+            .1
+            .split_once("</svg>")
+            .unwrap()
+            .0;
+        assert!(map.contains(r#"class="boundary""#));
+        assert_eq!(map.matches(r#"data-to="Main""#).count(), 2);
+        for (from, to) in [
+            ("TaskA", "Milestone"),
+            ("TaskB", "Milestone"),
+            ("Milestone", "Candidate"),
+            ("Solo", "Candidate"),
+            ("Checks", "Candidate"),
+            ("Reviewer", "Candidate"),
+            ("Candidate", "Main"),
+            ("Human", "Main"),
+        ] {
+            assert!(map.contains(&format!(r#"data-from="{from}" data-to="{to}" d="M"#)));
+        }
         assert_eq!(
             html.matches("<svg ").count(),
-            diagrams,
+            diagrams + 2 * paired,
             "render every diagram as a graphic"
         );
         let sources = docs
             .iter()
             .flat_map(|doc| doc.split("```mermaid\n").skip(1))
-            .map(|s| s.split_once("\n```").unwrap().0);
+            .map(|s| s.split_once("\n```").unwrap().0)
+            .filter(|src| !src.contains("%% turn"));
         let figures = html
             .split("<figure>")
             .skip(1)
             .map(|s| s.split_once("</figure>").unwrap().0);
-        assert_eq!(figures.clone().count(), diagrams);
+        assert_eq!(figures.clone().count(), sources.clone().count());
         for (source, figure) in sources.zip(figures) {
             let (svg, rest) = figure.split_once("</svg>").unwrap();
             assert!(svg.contains(r#"role="img" aria-labelledby=""#));
@@ -405,10 +475,10 @@ mod tests {
         assert!(!html.contains("<script"));
     }
 
-    fn example() -> [String; 3] {
+    fn example() -> [String; 4] {
         ["# Design\n## Trust boundaries\n<safe> & `check`",
          "# Stories\n## Work\n| Goal | Check |\n| --- | --- |\n| Review | [Review](verification.md#g01) |",
-         "# Verification\n## G01\n[Policy](architecture.md#trust-boundaries)"].map(str::to_owned)
+         "# Verification\n## G01\n[Policy](architecture.md#trust-boundaries)","# Glossary\n## Review\nA review"] .map(str::to_owned)
     }
 
     #[test]
@@ -421,6 +491,30 @@ mod tests {
             "<p>&lt;safe&gt; &amp; <code>check</code></p>",
         ] {
             assert!(html.contains(expected));
+        }
+    }
+
+    #[test]
+    fn glossary_links_expose_one_canonical_definition_and_destination() {
+        let mut docs = example();
+        docs[1].push_str("\n[Ask for review](glossary.md#review)");
+        docs[3] = "# Glossary\n## Review\nRead <the> proposed change & its checks".into();
+        let html = edition(&docs).unwrap();
+        assert!(html.contains(r##"<a href="#glossary-review" aria-describedby="glossary-review-definition">Ask for review</a>"##));
+        assert_eq!(
+            html.matches("Read &lt;the&gt; proposed change &amp; its checks")
+                .count(),
+            2
+        );
+        assert!(html.contains(r#"<p id="glossary-review-definition">"#));
+        for invalid in [
+            "# Glossary\n## Review",
+            "# Glossary\n## Review\n## Another",
+            "# Glossary\n## Review\nOne line\nStray line",
+            "# Glossary\n## Review\nOne\n## Review\nTwo",
+        ] {
+            docs[3] = invalid.into();
+            assert!(edition(&docs).is_err(), "{invalid}");
         }
     }
 
@@ -442,7 +536,7 @@ mod tests {
     #[test]
     fn source_references_are_legible_without_a_checkout() {
         assert_eq!(
-            inline("[Policy](../src/config.rs)", &BTreeSet::new()).unwrap(),
+            inline("[Policy](../src/config.rs)", &Anchors::new()).unwrap(),
             "Policy (<code>src/config.rs</code>)"
         );
     }

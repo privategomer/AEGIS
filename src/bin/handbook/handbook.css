@@ -315,3 +315,27 @@ tbody tr:nth-child(even) {
     min-width: 0;
   }
 }
+
+.term > .definition { display: none; }
+.term:hover > .definition, .term:focus-within > .definition {
+  display: inline;
+  white-space: normal;
+  background: #fff0bb;
+  color: #171714;
+}
+.owner-pair .map.phone { display: none; }
+.paired-journey .canvas svg { font-family: system-ui, sans-serif; }
+.development-pair > summary {
+  color: var(--leaf);
+  padding: .65rem 0;
+}
+@media (max-width: 47.5rem) {
+  .owner-pair .map.wide { display: none; }
+  .owner-pair .map.phone { display: block; width: min(100%, 400px); }
+  .owner-pair .resize:checked ~ .canvas .phone { width: 460px; }
+}
+@media print {
+  .development-pair::details-content { content-visibility: visible; }
+  .owner-pair .map.phone { display: none; }
+  .owner-pair .map.wide { display: block; }
+}
