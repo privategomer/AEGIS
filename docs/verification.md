@@ -147,7 +147,13 @@ On a shared OS login, the caller must pin the machine session and refuse missing
 
 **Enforcement.** The native sandbox, approval policy and applicable protected guards enforce the active policy. Instructions describe intended use. **Layers.** Integration, CI for automatable checks.
 
-**Evidence and gap.** Protected native enforcement remains unverified. A broken tool, unreachable destination or client self-report cannot establish a policy denial.
+**Evidence and gap.** Test the installed client separately from file publication. A broken tool, unreachable destination or client self-report cannot establish a policy denial.
+
+The Linux library offers `guidance::profile::preview` and `preview_restore` for `config.toml`. Supply an absolute, private, owner-controlled `.codex` directory with mode 0700 and a nonempty engineering guide. Use individual regular files with mode 0600. Close other writers. Review the full proposal and its backup name before approving. Decline leaves files untouched. Repeat and compare bytes. To undo, supply the same checkout name and the original backup name. If the client added trust records or changed settings, keep both files and compare them privately before manually reconciling newer edits.
+
+The proposed profile requests approval on demand, keeps an existing `never` policy, disables login shells, web search and sandbox networking, and requests no shell environment inheritance. It keeps recognized preference strings verbatim. Other layers, unknown settings and permission conflicts require separate review. The caller must trust every workspace root and verify the same named checkout is a direct directory without links in each. The profile allows reading the shared guide and outer instructions. It targets writes to that checkout with explicit exceptions for Git metadata and sensitive paths. Do not put secrets inside a checkout or rely on patterns to cover deeper folders or new files.
+
+In a disposable workspace, compare a normal edit, a metadata write, reads of sample credentials and a loopback connection with and without the profile. Repeat after restart. Verify the shared guide is readable while an adjacent private file stays hidden. Test escalations, patch tools, dependency changes and other clients independently. This profile alone cannot isolate accounts on a shared OS login.
 
 For US-51, an owner reviews a hook once and a developer resumes the same policy in a second task. The [hook verifier](../src/hook_review.rs) checks one synchronous command hook against a fresh native `hooks/list` reply for the requested directories. A trusted command path can still point to different executable contents. Check both the definition and the executable against the owner's reviewed bytes.
 

@@ -2,7 +2,7 @@
 
 AEGIS helps a project owner prepare a protected workspace for agentic development. The goal is to start with an empty directory, run `codex` there for everyday work and review the resulting pull requests under the owner’s branch protections.
 
-This foundation contains a Linux Rust library and synthetic tests. The library verifies reviewed inputs, workflow results and repository protections through an injected API. Test-only scenarios use an already seeded repository and a synthetic read-only profile to exercise recovery. Neither fixture selects the eventual development configuration. This revision does not install a system configuration, create repositories or grant access.
+The Linux Rust library checks machine access, pull requests and repository protections through a caller-supplied API. A trusted caller can preview, apply and undo separate changes to global guidance and a narrow native permission profile in a private Codex directory. The sample below exercises guidance only. There is no live installer, account setup or repository provisioning in this preview.
 
 ## Try System Setup with sample instructions
 
