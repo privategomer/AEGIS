@@ -1,6 +1,9 @@
 //! Repository protections, workflow evidence and Actions settings.
 pub mod actions;
 pub mod config;
+pub mod guidance;
+pub mod hook_review;
+pub mod identity;
 pub mod rules;
 pub mod workflow;
 

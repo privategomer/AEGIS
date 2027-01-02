@@ -69,7 +69,23 @@ Set a private absolute `TMPDIR` and build directory outside the checkout as desc
 
 **Enforcement.** System Setup preserves compatible instructions when writing the managed section. The owner controls activation. **Layers.** Fast, Integration, CI.
 
-**Evidence and gap.** Global guidance merging and its repeatability remain unverified. Exercise synthetic owner edits in a disposable home.
+**Evidence and gap.** Disposable file tests check merging and a second run without changes. Confirm separately which instructions a fresh client session actually uses.
+
+For US-04 and US-08, [guidance](../src/guidance.rs) takes an explicit private Codex directory. Its preview shows the original, proposed text, review groups and backup name. The owner chooses whether to proceed. Only recognized, independent preferences such as “Use plain language” pass automatically. Unsupported Markdown and ambiguous context go to review.
+
+```mermaid
+flowchart TD
+    S([Start]) --> A[Owner inspects proposed guidance]
+    A --> B{Approve these inputs?}
+    B -->|Approve| D[Recheck directory and shared guide]
+    B -->|Decline| C([Keep original guidance])
+    D --> E[Save the original before replacing guidance]
+    E --> F[Read back the result]
+    F --> G{Next review?}
+    G -->|Same guidance| H([Skip the write])
+    G -->|Restore| I[Check the archive and active bytes before undo]
+    I --> J([Undo check complete])
+```
 
 ## G05
 
@@ -77,7 +93,9 @@ Set a private absolute `TMPDIR` and build directory outside the checkout as desc
 
 **Enforcement.** System Setup quarantines disputed instructions. The owner resolves them. **Layers.** Fast, Integration, CI.
 
-**Evidence and gap.** Conflict quarantine and recovery remain unverified. Compare active text with the quarantined originals before and after owner review.
+**Evidence and gap.** File tests compare active text with the archived original. An unfamiliar introduction can qualify the whole document, so even a familiar section following it waits for review. Verify the review experience and effective instructions separately.
+
+For US-89, the original remains in a private archive. The caller must display both versions, exclude competing writers and arrange separate owner authorization. A real override file, a changed guide or newer edits block the affected transition. Restoration uses the matching archive name and reactivates its original contents, including quarantined text. File tests cover a prior absence, an empty original, partial completion and stale restoration.
 
 ## G06
 
@@ -87,13 +105,17 @@ Set a private absolute `TMPDIR` and build directory outside the checkout as desc
 
 **Evidence and gap.** Two native sessions loading the revised guide remain unverified. A reference on disk alone establishes only its destination.
 
+The library references one owner-maintained `ENGINEERING_PRINCIPLES.md` beside the global instructions. It verifies the guide again before application. Check actual discovery and read permissions separately in the client.
+
 ## G07
 
 **Development identity.** Verify the human owner, distinct machine account and target repository independently by ID. Observe the authenticated actor on each actual operation, including Git transport and PR creation. Refuse a substituted actor, missing access or excessive authority.
 
 **Enforcement.** Setup checks repository and actor IDs and effective permissions. GitHub authenticates the actor and enforces grants. **Layers.** Fast, Integration, CI, Hosted.
 
-**Evidence and gap.** Golden and [engine tests](../src/engine.rs) exercise synthetic identity and access responses. Bind a real operation to independent hosted actor and target evidence.
+**Evidence and gap.** The [identity verifier](../src/identity.rs) reads the authenticated machine account and the repository through a caller-supplied machine session. It checks ordinary write access, then reads the open PR independently to match its author, repositories, branches and exact revision. Tests in `src/identity/tests.rs` substitute an owner session, omit fields and change the PR head.
+
+On a shared OS login, the caller must pin the machine session and refuse missing credentials without a fallback. Check the Git transport separately. An API response cannot identify the account behind a Git push or demonstrate that another client cannot access owner credentials. Use disposable stand-ins to compare alternate clients inside and outside the sandbox.
 
 ## G08
 
@@ -125,7 +147,30 @@ Set a private absolute `TMPDIR` and build directory outside the checkout as desc
 
 **Enforcement.** The native sandbox, approval policy and applicable protected guards enforce the active policy. Instructions describe intended use. **Layers.** Integration, CI for automatable checks.
 
-**Evidence and gap.** Protected native enforcement remains unverified. A broken tool, unreachable destination or client self-report cannot establish a policy denial.
+**Evidence and gap.** Test the installed client separately from file publication. A broken tool, unreachable destination or client self-report cannot establish a policy denial.
+
+The Linux library offers `guidance::profile::preview` and `preview_restore` for `config.toml`. Supply an absolute, private, owner-controlled `.codex` directory with mode 0700 and a nonempty engineering guide. Use individual regular files with mode 0600. Close other writers. Review the full proposal and its backup name before approving. Decline leaves files untouched. Repeat and compare bytes. To undo, supply the same checkout name and the original backup name. If the client added trust records or changed settings, keep both files and compare them privately before manually reconciling newer edits.
+
+The proposed profile requests approval on demand, keeps an existing `never` policy, disables login shells, web search and sandbox networking, and requests no shell environment inheritance. It keeps recognized preference strings verbatim. Other layers, unknown settings and permission conflicts require separate review. The caller must trust every workspace root and verify the same named checkout is a direct directory without links in each. The profile allows reading the shared guide and outer instructions. It targets writes to that checkout with explicit exceptions for Git metadata and sensitive paths. Do not put secrets inside a checkout or rely on patterns to cover deeper folders or new files.
+
+In a disposable workspace, compare a normal edit, a metadata write, reads of sample credentials and a loopback connection with and without the profile. Repeat after restart. Verify the shared guide is readable while an adjacent private file stays hidden. Test escalations, patch tools, dependency changes and other clients independently. This profile alone cannot isolate accounts on a shared OS login.
+
+For US-51, an owner reviews a hook once and a developer resumes the same policy in a second task. The [hook verifier](../src/hook_review.rs) checks one synchronous command hook against a fresh native `hooks/list` reply for the requested directories. A trusted command path can still point to different executable contents. Check both the definition and the executable against the owner's reviewed bytes.
+
+```mermaid
+flowchart TD
+    S([Start]) --> A[Owner reviews definition and guard]
+    A --> B[Codex records native trust]
+    B --> C[Request a fresh hook list for each task]
+    C --> D{One trusted, enabled hook?}
+    D -->|Yes| F{Definition and code match?}
+    D -->|No| E([Stop and show mismatch])
+    F -->|Yes| G[Verify allowed and denied tool calls]
+    F -->|No| E
+    G --> Z([Checks complete])
+```
+
+The caller supplies protected review data, stable files and the permitted task paths. The library compares the observations and checks execute permission for the current process. It cannot approve a hook or prevent a later change. Test a changed matcher, a disabled hook and a replaced executable separately. In an isolated client, allow an ordinary edit and deny a test manifest edit with both the shell and the patch tool. Check the resulting files after each session. A trusted status alone cannot establish enforcement.
 
 ## G12
 
